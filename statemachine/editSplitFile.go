@@ -6,7 +6,6 @@ import (
 	"github.com/zellydev-games/opensplit/bridge"
 	"github.com/zellydev-games/opensplit/command"
 	"github.com/zellydev-games/opensplit/dispatcher"
-	"github.com/zellydev-games/opensplit/logger"
 	"github.com/zellydev-games/opensplit/repo/adapters"
 )
 
@@ -20,13 +19,12 @@ func NewEditingState() (*Editing, error) {
 
 // OnEnter sets the context from Wails, and signals the frontend to show the SplitEditor with the specified split file (or nil)
 func (e *Editing) OnEnter() error {
-	sf, loaded := machine.sessionService.SplitFile()
+	_, loaded := machine.sessionService.SplitFile()
 	if !loaded {
 		return errors.New("editing state entered but split file not loaded")
 	}
 
 	machine.sessionService.Pause()
-	sf.RebuildStatistics()
 
 	return nil
 }
@@ -35,6 +33,8 @@ func (e *Editing) EmitUI() error {
 	sf, _ := machine.sessionService.SplitFile()
 	sf.RebuildStatistics()
 
+	// The session retains history while the editor works on segment times.
+	sf.Runs, sf.PB = nil, nil
 	dto := adapters.DomainSplitFileToDTO(sf)
 
 	bridge.EmitUIEvent(
@@ -62,22 +62,23 @@ func (e *Editing) Receive(c command.Command, payload *string) (dispatcher.Dispat
 				Message: "nil payload received",
 			}, nil
 		}
-		logger.Debugf(logModule, "payload %v", payload)
 		dto, err := adapters.JSONSplitFileToDTO(*payload)
 		if err != nil {
 			return dispatcher.DispatchReply{Code: 2, Message: err.Error()}, err
 		}
-		logger.Debugf(logModule, "dto: %v", dto)
 
 		domain, err := adapters.DTOSplitFileToDomain(dto)
 		if err != nil {
 			return dispatcher.DispatchReply{Code: 5, Message: err.Error()}, err
 		}
-		logger.Debugf(logModule, "domain: %v", domain)
-
-		domain.RebuildStatistics()
+		previous, loaded := machine.sessionService.SplitFile()
+		if !loaded || previous.ID != domain.ID {
+			err := errors.New("the edited split file is no longer loaded")
+			return dispatcher.DispatchReply{Code: 5, Message: err.Error()}, err
+		}
+		previous.RebuildStatistics()
+		domain.PrepareEditorSave(&previous)
 		dto = adapters.DomainSplitFileToDTO(domain)
-		logger.Debugf(logModule, "dto: %v", dto)
 
 		err = machine.repoService.SaveSplitFile(dto)
 		if err != nil {
@@ -85,13 +86,7 @@ func (e *Editing) Receive(c command.Command, payload *string) (dispatcher.Dispat
 		}
 		_ = machine.skinProvider.SetSkin(dto.SelectedSkin, false)
 
-		sf, err := adapters.DTOSplitFileToDomain(dto)
-		if err != nil {
-			return dispatcher.DispatchReply{Code: 5, Message: err.Error()}, err
-		}
-		logger.Debugf(logModule, "split file: %v", sf)
-
-		machine.sessionService.SetLoadedSplitFile(sf)
+		machine.sessionService.SetLoadedSplitFile(domain)
 		go machine.updateWorldRecord()
 		machine.changeState(RUNNING)
 		return dispatcher.DispatchReply{}, nil
