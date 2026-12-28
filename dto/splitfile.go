@@ -1,14 +1,21 @@
 package dto
 
+type SegmentTimes struct {
+	Average int64 `json:"average"`
+	PB      int64 `json:"pb"`
+	Gold    int64 `json:"gold"`
+}
+
 // Segment represents the data of a single split segment.
 type Segment struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"`
-	Gold     int64     `json:"gold"`
-	Average  int64     `json:"average"`
-	PB       int64     `json:"pb"`
-	Icon     string    `json:"icon,omitempty"` // base64 PNG
-	Children []Segment `json:"children"`
+	ID           string        `json:"id"`
+	Name         string        `json:"name"`
+	Gold         int64         `json:"gold"`
+	Average      int64         `json:"average"`
+	PB           int64         `json:"pb"`
+	Icon         string        `json:"icon,omitempty"` // base64 PNG
+	Children     []Segment     `json:"children"`
+	InitialTimes *SegmentTimes `json:"initial_times,omitempty"`
 }
 
 // Split represents the cumulative data of a segment.
