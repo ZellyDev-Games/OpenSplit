@@ -1,14 +1,11 @@
 import SegmentPayload from "../../models/segmentPayload";
-import { cloneSegments } from "./segmentClone";
-import { findNodeMutable } from "./segmentLookup";
+import { copySegmentPath } from "./segmentLookup";
 
 export function moveSegmentUp(list: SegmentPayload[], id: string): SegmentPayload[] {
-    const root = cloneSegments(list);
-
-    const found = findNodeMutable(root, id);
+    const found = copySegmentPath(list, id);
     if (!found) return list;
 
-    const { siblings, index } = found;
+    const { root, siblings, index } = found;
 
     if (index <= 0) {
         return list;
@@ -20,12 +17,10 @@ export function moveSegmentUp(list: SegmentPayload[], id: string): SegmentPayloa
 }
 
 export function moveSegmentDown(list: SegmentPayload[], id: string): SegmentPayload[] {
-    const root = cloneSegments(list);
-
-    const found = findNodeMutable(root, id);
+    const found = copySegmentPath(list, id);
     if (!found) return list;
 
-    const { siblings, index } = found;
+    const { root, siblings, index } = found;
 
     if (index >= siblings.length - 1) {
         return list;
