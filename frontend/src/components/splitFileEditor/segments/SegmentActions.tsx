@@ -69,35 +69,3 @@ export default function SegmentActions({
         </div>
     );
 }
-
-/**
- * Adds a new child segment beneath the specified parent.
- *
- * Returns a new immutable tree.
- */
-export function addChildRecursive(list: SegmentPayload[], parent: SegmentPayload): SegmentPayload[] {
-    return list.map((item) => {
-        if (item.id === parent.id) {
-            const child = new SegmentPayload();
-
-            return {
-                ...item,
-                children: [...(item.children ?? []), child],
-            };
-        }
-
-        return {
-            ...item,
-            children: addChildRecursive(item.children ?? [], parent),
-        };
-    });
-}
-
-export function deleteSegmentRecursive(list: SegmentPayload[], id: string): SegmentPayload[] {
-    return list
-        .filter((seg) => seg.id !== id)
-        .map((seg) => ({
-            ...seg,
-            children: deleteSegmentRecursive(seg.children ?? [], id),
-        }));
-}

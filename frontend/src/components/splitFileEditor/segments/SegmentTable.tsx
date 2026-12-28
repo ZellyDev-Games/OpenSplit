@@ -1,4 +1,4 @@
-import { Dispatch, SetStateAction } from "react";
+import { Dispatch, memo, SetStateAction } from "react";
 
 import SegmentPayload from "../../../models/segmentPayload";
 import { SegmentUpdater } from "../types/segment";
@@ -19,7 +19,7 @@ type SegmentTableProps = {
     onUpdateSegment: SegmentUpdater;
 };
 
-export default function SegmentTable({
+function SegmentTable({
     segments,
     setSegments,
     showCumulativeTimes,
@@ -64,11 +64,11 @@ export default function SegmentTable({
                         <table id="tbl-segments" className="datagrid" cellSpacing={0}>
                             <thead>
                                 <tr>
-                                    <th style={{ width: "5%" }}>#</th>
+                                    <th style={{ width: "8%" }}>#</th>
 
-                                    <th style={{ width: "12%" }}>Icon</th>
+                                    <th style={{ width: "7%" }}>Icon</th>
 
-                                    <th style={{ width: "45%" }}>Segment Name</th>
+                                    <th>Segment Name</th>
 
                                     <th className="time-column">
                                         Average Time
@@ -113,3 +113,5 @@ export default function SegmentTable({
         </>
     );
 }
+
+export default memo(SegmentTable);

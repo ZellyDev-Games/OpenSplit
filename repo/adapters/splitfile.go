@@ -293,6 +293,10 @@ func domainSegmentToDTO(s session.Segment) dto.Segment {
 		Children: []dto.Segment{},
 	}
 
+	if t := s.InitialTimes; t != nil {
+		dtoSeg.InitialTimes = &dto.SegmentTimes{Average: t.Average.Milliseconds(), PB: t.PB.Milliseconds(), Gold: t.Gold.Milliseconds()}
+	}
+
 	for _, c := range s.Children {
 		dtoSeg.Children = append(
 			dtoSeg.Children,
@@ -321,6 +325,14 @@ func dtoSegmentToDomain(dtoSeg dto.Segment) session.Segment {
 		Icon:    dtoSeg.Icon,
 	}
 
+	if t := dtoSeg.InitialTimes; t != nil {
+		seg.InitialTimes = &session.SegmentTimes{
+			Average: time.Duration(t.Average) * time.Millisecond,
+			PB:      time.Duration(t.PB) * time.Millisecond,
+			Gold:    time.Duration(t.Gold) * time.Millisecond,
+		}
+	}
+
 	// recursively convert children
 	for _, child := range dtoSeg.Children {
 		seg.Children = append(
@@ -337,6 +349,10 @@ func domainRunsToDTO(runs []session.Run) []dto.Run {
 
 	for i, r := range runs {
 		out[i] = domainRunToDTO(r)
+		// Preserve snapshots present in older files, even after the tree changes.
+		if len(r.LeafSegments) > 0 {
+			out[i].LeafSegments = domainSegmentsToDTO(r.LeafSegments)
+		}
 	}
 
 	return out

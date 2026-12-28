@@ -1,66 +1,30 @@
-/**
- * TimeRow edits a duration using separate
- * HH:MM:SS.cc fields.
- *
- * Values are converted to milliseconds whenever edited.
- */
+import { Fragment } from "react";
 
-import { forwardRef } from "react";
+import { TimeFieldsProps, useTimeFields } from "../../../hooks/splitFileEditor/useTimeFields";
 
-import { TimeFieldsHandle, useTimeFields } from "../../../hooks/splitFileEditor/useTimeFields";
+export function TimeRow(props: TimeFieldsProps) {
+    const { fields, edit, finish } = useTimeFields(props);
+    const placeholders = ["H", "MM", "SS", props.showMilliseconds ? "mmm" : "cc"];
 
-type TimeRowProps = {
-    time: number | null;
-    onChange?: (millis: number) => void;
-    showMilliseconds?: boolean;
-};
-
-export const TimeRow = forwardRef<TimeFieldsHandle, TimeRowProps>((props, ref) => {
-    const { hours, minutes, seconds, fraction, setHours, setMinutes, setSeconds, setFraction, emitChange } =
-        useTimeFields(props, ref);
     return (
-        <div className="row segment-time">
-            <input
-                placeholder="H"
-                value={hours}
-                onChange={(e) => {
-                    setHours(e.target.value);
-                    emitChange(e.target.value, minutes, seconds, fraction);
-                }}
-            />
-
-            <span>:</span>
-
-            <input
-                placeholder="MM"
-                value={minutes}
-                onChange={(e) => {
-                    setMinutes(e.target.value);
-                    emitChange(hours, e.target.value, seconds, fraction);
-                }}
-            />
-
-            <span>:</span>
-
-            <input
-                placeholder="SS"
-                value={seconds}
-                onChange={(e) => {
-                    setSeconds(e.target.value);
-                    emitChange(hours, minutes, e.target.value, fraction);
-                }}
-            />
-
-            <span>.</span>
-
-            <input
-                placeholder={props.showMilliseconds ? "mmm" : "cc"}
-                value={fraction}
-                onChange={(e) => {
-                    setFraction(e.target.value);
-                    emitChange(hours, minutes, seconds, e.target.value);
-                }}
-            />
+        <div
+            className="row segment-time"
+            onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) finish();
+            }}
+        >
+            {fields.map((value, index) => (
+                <Fragment key={index}>
+                    {index > 0 && <span>{index === 3 ? "." : ":"}</span>}
+                    <input
+                        inputMode="numeric"
+                        placeholder={placeholders[index]}
+                        maxLength={index === 0 ? 6 : placeholders[index].length}
+                        value={value}
+                        onChange={(e) => edit(index, e.target.value)}
+                    />
+                </Fragment>
+            ))}
         </div>
     );
-});
+}

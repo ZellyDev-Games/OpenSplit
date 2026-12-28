@@ -59,9 +59,10 @@ func CleanSplitFile(dtoSplitFile dto.SplitFile) (dto.SplitFile, error) {
 }
 
 func clearSegmentRecursive(segment *session.Segment) {
-	segment.PB = -1
-	segment.Gold = -1
-	segment.Average = -1
+	segment.InitialTimes = nil
+	segment.PB = session.BlankTime
+	segment.Gold = session.BlankTime
+	segment.Average = session.BlankTime
 
 	for i := 0; i < len(segment.Children); i++ {
 		clearSegmentRecursive(&segment.Children[i])

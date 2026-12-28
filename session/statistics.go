@@ -1,17 +1,13 @@
 package session
 
-// Package session contains runtime state and statistical calculations for split files.
-//
-// statistics.go contains incremental and full rebuild helpers for Gold, Personal Best,
-// Rolling Average, and Sum of Best values.
-
 import (
-	"errors"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/zellydev-games/opensplit/logger"
 )
+
+// BlankTime round-trips as -1 in the millisecond split file format.
+const BlankTime = -time.Millisecond
 
 func (s *SplitFile) AddRun(run *Run, rollingWindow int) {
 	if run == nil {
@@ -25,158 +21,143 @@ func (s *SplitFile) AddRun(run *Run, rollingWindow int) {
 	}
 }
 
-// RebuildStatistics performs a complete rebuild from run history.
-//
-// This should only be used after migration, importing, or bulk editing of run
-// history.
+// RebuildStatistics reads only this version's observations. Keep the original
+// starting values so that an undo can restore the previous window and records.
 func (s *SplitFile) RebuildStatistics() {
 	if s == nil {
 		return
 	}
-
-	logger.Debugf(
-		logModule,
-		"rebuilding statistics (%d runs)",
-		len(s.Runs),
-	)
-
-	leafSegments := getLeafSegments(s.Segments, nil)
-
-	if len(leafSegments) == 0 {
-		s.SOB = 0
-		s.PB = nil
+	window := s.RollingAverageRuns
+	if window <= 0 {
+		window = 20
+	}
+	leaves := getLeafSegments(s.Segments, nil)
+	s.SOB, s.PB = 0, nil
+	if len(leaves) == 0 {
 		return
 	}
 
-	golds := s.computeGolds()
-	averages := s.computeRollingAverages()
+	type observations struct {
+		sum, gold time.Duration
+		count     int
+	}
+	stats := make(map[uuid.UUID]*observations, len(leaves))
+	for _, seg := range leaves {
+		stats[seg.ID] = &observations{gold: BlankTime}
+	}
 
-	sob := time.Duration(0)
-
-	for _, seg := range leafSegments {
-		if gold, ok := golds[seg.ID]; ok {
-			seg.Gold = gold
-			sob += gold
+	var fastest *Run
+	for i := len(s.Runs) - 1; i >= 0; i-- {
+		run := &s.Runs[i]
+		if s.Version != 0 && run.SplitFileVersion != s.Version {
+			continue
 		}
-
-		if avg, ok := averages[seg.ID]; ok {
-			seg.Average = avg
+		if run.Completed && (fastest == nil || run.TotalTime <= fastest.TotalTime) {
+			fastest = run
+		}
+		for id, split := range run.Splits {
+			obs := stats[id]
+			if obs == nil || split.CurrentDuration < 0 {
+				continue
+			}
+			if obs.gold < 0 || split.CurrentDuration < obs.gold {
+				obs.gold = split.CurrentDuration
+			}
+			if obs.count < window {
+				obs.sum += split.CurrentDuration
+				obs.count++
+			}
 		}
 	}
 
-	pb, err := s.computePB()
-	if err == nil {
-		s.PB = pb
+	var pbTarget time.Duration
+	completeTarget := true
+	for _, seg := range leaves {
+		obs := stats[seg.ID]
+		if seg.InitialTimes == nil {
+			seg.InitialTimes = legacyStartingTimes(seg, obs.count > 0, fastest)
+		}
+		initial := seg.InitialTimes
+		seg.Average = BlankTime
+		// The starting average is one observation, older than every run.
+		if initial.Average >= 0 && obs.count < window {
+			obs.sum += initial.Average
+			obs.count++
+		}
+		if obs.count > 0 {
+			seg.Average = obs.sum / time.Duration(obs.count)
+		}
 
-		for _, seg := range leafSegments {
+		seg.Gold = initial.Gold
+		if obs.gold >= 0 && (seg.Gold < 0 || obs.gold < seg.Gold) {
+			seg.Gold = obs.gold
+		}
+		if seg.Gold >= 0 {
+			s.SOB += seg.Gold
+		}
+
+		seg.PB = initial.PB
+		if seg.PB < 0 {
+			completeTarget = false
+		} else {
+			pbTarget += seg.PB
+		}
+	}
+
+	// A PB is a single completed run, even if some of its splits are slower.
+	if fastest != nil && (!completeTarget || fastest.TotalTime < pbTarget) {
+		pb := deepCopyRun(*fastest)
+		s.PB = &pb
+		for _, seg := range leaves {
 			if split, ok := pb.Splits[seg.ID]; ok {
 				seg.PB = split.CurrentDuration
 			}
 		}
-	} else {
-		s.PB = nil
 	}
-
-	s.SOB = sob
-
-	logger.Debugf(
-		logModule,
-		"statistics rebuilt SOB=%d PB=%v",
-		s.SOB.Milliseconds(),
-		s.PB != nil,
-	)
+	updateParentTimes(s.Segments)
 }
 
-func (s *SplitFile) computePB() (*Run, error) {
-	var fastest *Run
-
-	for i := range s.Runs {
-		run := &s.Runs[i]
-
-		if !run.Completed {
-			continue
-		}
-
-		// Legacy split files accept all runs.
-		if s.Version != 0 &&
-			run.SplitFileVersion != s.Version {
-			continue
-		}
-
-		if fastest == nil || run.TotalTime < fastest.TotalTime {
-			fastest = run
+// Older files store only the latest calculated values. Seed a comparison
+// only if the history cannot reproduce it. Older empty files used zero.
+func legacyStartingTimes(seg *Segment, observed bool, fastest *Run) *SegmentTimes {
+	initial := &SegmentTimes{Average: BlankTime, PB: BlankTime, Gold: BlankTime}
+	if !observed && seg.Average > 0 {
+		initial.Average = seg.Average
+	}
+	if !observed && seg.Gold > 0 {
+		initial.Gold = seg.Gold
+	}
+	if seg.PB > 0 {
+		if fastest == nil {
+			initial.PB = seg.PB
+		} else if _, found := fastest.Splits[seg.ID]; !found {
+			initial.PB = seg.PB
 		}
 	}
-
-	if fastest == nil {
-		return nil, errors.New("no completed runs found")
-	}
-
-	copy := deepCopyRun(*fastest)
-	return &copy, nil
+	return initial
 }
 
-func (s *SplitFile) computeGolds() map[uuid.UUID]time.Duration {
-	golds := make(map[uuid.UUID]time.Duration)
-
-	for _, run := range s.Runs {
-		// Legacy split files accept every run.
-		if s.Version != 0 &&
-			run.SplitFileVersion != s.Version {
+func updateParentTimes(segments []Segment) {
+	for i := range segments {
+		parent := &segments[i]
+		if len(parent.Children) == 0 {
 			continue
 		}
-
-		for id, split := range run.Splits {
-			cur, ok := golds[id]
-			if !ok || split.CurrentDuration < cur {
-				golds[id] = split.CurrentDuration
-			}
+		updateParentTimes(parent.Children)
+		parent.InitialTimes = nil
+		parent.Average, parent.PB, parent.Gold = 0, 0, 0
+		for _, child := range parent.Children {
+			parent.Average = addChildTime(parent.Average, child.Average)
+			parent.PB = addChildTime(parent.PB, child.PB)
+			parent.Gold = addChildTime(parent.Gold, child.Gold)
 		}
 	}
-
-	return golds
 }
 
-func (s *SplitFile) computeRollingAverages() map[uuid.UUID]time.Duration {
-	window := s.RollingAverageRuns
-	if window <= 0 {
-		window = 10
+func addChildTime(total, child time.Duration) time.Duration {
+	if total < 0 || child < 0 {
+		return BlankTime
 	}
-
-	// Keep the most recent observations for each segment.
-	observations := make(map[uuid.UUID][]time.Duration)
-
-	for _, run := range s.Runs {
-		// Legacy split files (version 0) accept every run.
-		if s.Version != 0 &&
-			run.SplitFileVersion != s.Version {
-			continue
-		}
-
-		for id, split := range run.Splits {
-			observations[id] = append(observations[id], split.CurrentDuration)
-		}
-	}
-
-	averages := make(map[uuid.UUID]time.Duration)
-
-	for id, times := range observations {
-		if len(times) == 0 {
-			continue
-		}
-
-		start := 0
-		if len(times) > window {
-			start = len(times) - window
-		}
-
-		var sum time.Duration
-		for _, t := range times[start:] {
-			sum += t
-		}
-
-		averages[id] = sum / time.Duration(len(times[start:]))
-	}
-
-	return averages
+	// Use the same precision as the saved child fields and the editor.
+	return total + child.Truncate(time.Millisecond)
 }

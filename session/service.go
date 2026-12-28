@@ -56,15 +56,22 @@ type Split struct {
 	CurrentDuration   time.Duration
 }
 
+// SegmentTimes holds the starting comparisons for a version, separate from
+// the calculated values so rebuilding and undoing runs are repeatable.
+type SegmentTimes struct {
+	Average, PB, Gold time.Duration
+}
+
 // Segment represents a portion of a game that you want to time (e.g. "Level 1")
 type Segment struct {
-	ID       uuid.UUID
-	Name     string
-	Gold     time.Duration
-	Average  time.Duration
-	PB       time.Duration
-	Icon     string
-	Children []Segment
+	ID           uuid.UUID
+	Name         string
+	Gold         time.Duration
+	Average      time.Duration
+	PB           time.Duration
+	Icon         string
+	Children     []Segment
+	InitialTimes *SegmentTimes
 }
 
 // Run is a snapshot of a SplitFile along with additional data to track a run
@@ -851,10 +858,11 @@ func (s *Service) PersistRunToSession() {
 		window = s.configService.RollingAverageRuns
 	}
 
-	s.loadedSplitFile.AddRun(
-		s.currentRun,
-		window,
-	)
+	// LeafSegments is the active timer's snapshot, including icons. New
+	// history entries need only the split IDs, durations and version.
+	record := *s.currentRun
+	record.LeafSegments = nil
+	s.loadedSplitFile.AddRun(&record, window)
 
 	logger.Infof(
 		logModule,

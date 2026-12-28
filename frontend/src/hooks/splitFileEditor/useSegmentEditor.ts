@@ -1,35 +1,37 @@
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
-import { addChildRecursive, deleteSegmentRecursive } from "../../components/splitFileEditor/segments/SegmentActions";
 import SegmentPayload from "../../models/segmentPayload";
 import { cloneSegments } from "./segmentClone";
 import { updateSegmentRecursive } from "./segmentUpdate";
+import { withParentTimes } from "./useSegmentRows";
 
 export function useSegmentEditor(initialSegments: SegmentPayload[]) {
-    const [segments, setSegments] = useState<SegmentPayload[]>(cloneSegments(initialSegments));
+    const [segments, setSegments] = useState<SegmentPayload[]>(() => cloneSegments(initialSegments));
 
     const [showCumulativeTimes, setShowCumulativeTimes] = useState(false);
 
-    const addSegment = (parent: SegmentPayload | null) => {
-        if (!parent) {
-            setSegments((prev) => [...prev, new SegmentPayload()]);
+    const addSegment = useCallback((parent: SegmentPayload | null) => {
+        const child = new SegmentPayload();
+        setSegments((prev) =>
+            parent
+                ? updateSegmentRecursive(prev, parent.id, (segment) => ({
+                      ...segment,
+                      children: [...segment.children, child],
+                  }))
+                : [...prev, child],
+        );
+    }, []);
 
-            return;
-        }
-
-        setSegments((prev) => addChildRecursive(prev, parent));
-    };
-
-    const updateSegment = (id: string, updater: (segment: SegmentPayload) => SegmentPayload) => {
+    const updateSegment = useCallback((id: string, updater: (segment: SegmentPayload) => SegmentPayload) => {
         setSegments((prev) => updateSegmentRecursive(prev, id, updater));
-    };
+    }, []);
 
-    const deleteSegment = (id: string) => {
-        setSegments((prev) => deleteSegmentRecursive(prev, id));
-    };
+    const deleteSegment = useCallback((id: string) => {
+        setSegments((prev) => updateSegmentRecursive(prev, id, () => null));
+    }, []);
 
     return {
-        segments,
+        segments: useMemo(() => withParentTimes(segments), [segments]),
         setSegments,
 
         showCumulativeTimes,

@@ -8,8 +8,8 @@ type VariableFieldProps = {
 
 export default function VariableField({ variable, value, onChange }: VariableFieldProps) {
     return (
-        <div className="row">
-            <label>{variable.name}</label>
+        <div className="variable">
+            <label htmlFor={`variable-${variable.id}`}>{variable.name}</label>
 
             <select
                 id={`variable-${variable.id}`}

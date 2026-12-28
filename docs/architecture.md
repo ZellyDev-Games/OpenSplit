@@ -68,6 +68,19 @@ the frontend via EventsEmit
   - Best time (gold)
   - Average time
 
+Saving a change to a timed segment starts a new split file version. The editor
+keeps the previous runs and their original `split_file_version`. A metadata-only
+save keeps the current version. Times are stored in milliseconds and `-1` means
+blank. A parent comparison is the sum of its children and stays blank until
+each child has that comparison.
+
+Each leaf stores the version's starting comparisons in `initial_times`. This
+keeps recalculation repeatable after a reload or undo. The starting average
+counts once until the configured window fills with observations for that
+segment. Gold uses the fastest individual split. A completed run replaces
+the starting PB when it beats the combined PB time, or establishes a PB
+when the starting comparison is incomplete.
+
 ### Split
 - Information about a completed Segment
 - Contains:

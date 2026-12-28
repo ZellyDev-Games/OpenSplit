@@ -2,12 +2,13 @@ import { displayFormattedTimeParts, formatDuration, msToParts } from "../../../s
 
 type SegmentTimeCellProps = {
     value: number;
+    showMilliseconds: boolean;
 };
 
-export default function SegmentTimeCell({ value }: SegmentTimeCellProps) {
+export default function SegmentTimeCell({ value, showMilliseconds }: SegmentTimeCellProps) {
     if (value < 0) {
         return <td />;
     }
 
-    return <td>{displayFormattedTimeParts(formatDuration(msToParts(value))).join("")}</td>;
+    return <td>{displayFormattedTimeParts(formatDuration(msToParts(value), false, showMilliseconds)).join("")}</td>;
 }

@@ -1,10 +1,52 @@
 @layer components {
-    .segment-time input {
+    #tbl-segments {
+        width: 100%;
+        table-layout: fixed;
+    }
+
+    #tbl-segments .time-column {
+        width: 19%;
+    }
+
+    #tbl-segments .time-column small {
+        display: block;
+    }
+
+    #tbl-segments .segment-time input {
         height: 25%;
         text-align: right;
         background-color: #444;
-        padding-right: 10px;
-        min-width: 40px;
+        min-width: 0;
+        padding: 4px 2px;
+    }
+
+    /* The hidden copy sizes the textarea as its text wraps, without measuring on each edit. */
+    .segment-name {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .segment-name::after,
+    .segment-name textarea {
+        grid-area: 1 / 1;
+        font: 16px/1.25 sans-serif;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        padding: 5px 8px;
+        border: 0;
+    }
+
+    .segment-name::after {
+        content: attr(data-name) " ";
+        visibility: hidden;
+    }
+
+    .segment-name textarea {
+        resize: none;
+        overflow: hidden;
+        background: transparent;
+        user-select: text;
+        -webkit-user-select: text;
     }
 
     .seg-group > td {
@@ -23,7 +65,7 @@
 
     div.segment-time {
         align-items: flex-end;
-        padding: 5px 20px 5px 5px;
+        padding: 5px;
     }
 
     tr.seg-group > td {
@@ -31,15 +73,11 @@
     }
 
     tr.seg-group-parent > td {
-        filter: brightness(1.15);
+        background: color-mix(in srgb, var(--group-bg), white 6%);
         font-weight: 600;
     }
 
-    tr.seg-group-child > td {
-        filter: brightness(0.95);
-    }
-
     tr.seg-group:hover > td {
-        filter: brightness(1.25);
+        background: color-mix(in srgb, var(--group-bg), white 12%);
     }
 }

@@ -1,4 +1,20 @@
 @layer components {
+    #split-form {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    #split-form > * {
+        flex-shrink: 0;
+    }
+
+    #split-form ~ .actions button {
+        margin-left: 10px;
+    }
+
     #split-form > .row,
     #split-form > .metadata-row .row {
         display: flex;
@@ -65,8 +81,6 @@
      * down     group
      */
     .segment-actions {
-        position: relative;
-        z-index: 1;
         display: grid;
         grid-template-columns: repeat(2, 1fr);
         grid-template-areas:

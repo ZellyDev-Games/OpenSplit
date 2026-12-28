@@ -1,40 +1,31 @@
 import SegmentPayload from "../../models/segmentPayload";
 
-type ParentRef = {
-    node: SegmentPayload;
+type SegmentPath = {
+    root: SegmentPayload[];
+    topIndex: number;
     siblings: SegmentPayload[];
     index: number;
 };
 
 /**
- * Finds a node and returns mutable references to:
- *   - the sibling array containing the node
- *   - the node index
- *   - every ancestor
- *
- * Used by move/group/ungroup operations.
+ * Copy only the arrays and ancestors along the path to the segment.
+ * Callers can edit root and siblings, but must replace shared nodes before changing them.
  */
-export function findNodeMutable(
-    siblings: SegmentPayload[],
-    id: string,
-    parents: ParentRef[] = [],
-): { siblings: SegmentPayload[]; index: number; parents: ParentRef[] } | null {
-    for (let i = 0; i < siblings.length; i++) {
-        const node = siblings[i];
-
-        if (node.id === id) {
-            return { siblings, index: i, parents };
+export function copySegmentPath(list: SegmentPayload[], id: string): SegmentPath | null {
+    for (let i = 0; i < list.length; i++) {
+        const segment = list[i];
+        if (segment.id === id) {
+            const siblings = list.slice();
+            return { root: siblings, topIndex: i, siblings, index: i };
         }
 
-        const kids = node.children ?? [];
+        if (!segment.children?.length) continue;
 
-        if (kids.length > 0) {
-            const nextParents = parents.concat([{ node, siblings, index: i }]);
-            const found = findNodeMutable(kids, id, nextParents);
-
-            if (found) {
-                return found;
-            }
+        const found = copySegmentPath(segment.children, id);
+        if (found) {
+            const root = list.slice();
+            root[i] = { ...segment, children: found.root };
+            return { ...found, root, topIndex: i };
         }
     }
 

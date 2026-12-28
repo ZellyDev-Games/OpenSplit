@@ -134,11 +134,6 @@ export const previewSplitFile = new SplitFilePayload({
 
     wr: createWorldRecord(),
 
-    window_width: 320,
-    window_height: 580,
-    window_x: 0,
-    window_y: 0,
-
     platform: "SNES",
 });
 

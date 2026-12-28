@@ -12,7 +12,6 @@ import { Dispatch, ExportSplitFile } from "../../../wailsjs/go/dispatcher/Servic
 import useSplitEditor from "../../hooks/splitFileEditor/useSplitEditor";
 import { Command } from "../../models/command";
 import SplitFilePayload from "../../models/splitFilePayload";
-import { log } from "../../utils/logger";
 import CategorySelector from "./metadata/CategorySelector";
 import GameSelector from "./metadata/GameSelector";
 import SplitMetadata from "./metadata/SplitMetadata";
@@ -24,7 +23,6 @@ type SplitEditorParams = {
 };
 
 export default function SplitEditor({ splitFilePayload }: SplitEditorParams) {
-    log.debug(splitFilePayload);
     const editor = useSplitEditor(splitFilePayload);
 
     const {
@@ -80,7 +78,7 @@ export default function SplitEditor({ splitFilePayload }: SplitEditorParams) {
     } = editor;
 
     return (
-        <div className="container form-container">
+        <div className="container form-container panel">
             <h2>{editing ? "Editing Split File" : "New Split File"}</h2>
 
             <form id="split-form" noValidate>
@@ -142,38 +140,38 @@ export default function SplitEditor({ splitFilePayload }: SplitEditorParams) {
                     onDeleteSegment={deleteSegment}
                     onUpdateSegment={updateSegment}
                 />
+            </form>
 
-                <hr />
+            <hr />
 
-                {editing && (
-                    <div id="exporter">
-                        <button
-                            onClick={async (e) => {
-                                e.preventDefault();
-
-                                await ExportSplitFile(platform);
-                            }}
-                        >
-                            Export Splitfile
-                        </button>
-                    </div>
-                )}
-
-                <div className="actions">
-                    <button className="primary" type="submit" onClick={saveSplitFile}>
-                        Save
-                    </button>
-
+            {editing && (
+                <div id="exporter">
                     <button
-                        type="button"
-                        onClick={async () => {
-                            await Dispatch(Command.CANCEL, null);
+                        onClick={async (e) => {
+                            e.preventDefault();
+
+                            await ExportSplitFile(platform);
                         }}
                     >
-                        Cancel
+                        Export Splitfile
                     </button>
                 </div>
-            </form>
+            )}
+
+            <div className="actions">
+                <button className="primary" type="submit" form="split-form" onClick={saveSplitFile}>
+                    Save
+                </button>
+
+                <button
+                    type="button"
+                    onClick={async () => {
+                        await Dispatch(Command.CANCEL, null);
+                    }}
+                >
+                    Cancel
+                </button>
+            </div>
         </div>
     );
 }
