@@ -9,7 +9,6 @@ import (
 	"github.com/zellydev-games/opensplit/dto"
 	"github.com/zellydev-games/opensplit/logger"
 	"github.com/zellydev-games/opensplit/repo/adapters"
-	"github.com/zellydev-games/opensplit/session"
 )
 
 const logModule = "repo"
@@ -56,36 +55,6 @@ func buildSplitFileName(sf dto.SplitFile) string {
 }
 
 func (s *Service) SaveSplitFile(splitFile dto.SplitFile) error {
-	// Merge statistics from the currently loaded split file when
-	// saving a newer split file version.
-	s.splitFileLock.RLock()
-	existingBytes, err := s.repository.GetLoadedSplitFile()
-	s.splitFileLock.RUnlock()
-
-	if err == nil {
-		existingDTO, err := adapters.JSONSplitFileToDTO(string(existingBytes))
-		if err == nil {
-			existingDomain, err := adapters.DTOSplitFileToDomain(existingDTO)
-			if err == nil {
-				newDomain, err := adapters.DTOSplitFileToDomain(splitFile)
-				if err == nil {
-					if newDomain.Version > existingDomain.Version {
-						logger.Infof(
-							logModule,
-							"upgrading split file v%d -> v%d",
-							existingDomain.Version,
-							newDomain.Version,
-						)
-
-						session.UpgradeSplitFile(&existingDomain, &newDomain)
-
-						splitFile = adapters.DomainSplitFileToDTO(newDomain)
-					}
-				}
-			}
-		}
-	}
-
 	// minimum sizes and position
 	splitFile.WindowX = max(10, splitFile.WindowX)
 	splitFile.WindowY = max(10, splitFile.WindowY)
