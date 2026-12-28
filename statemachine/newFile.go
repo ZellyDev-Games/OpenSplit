@@ -65,6 +65,12 @@ func (n *NewFile) Receive(c command.Command, payload *string) (dispatcher.Dispat
 			return dispatcher.DispatchReply{Code: 2, Message: err.Error()}, err
 		}
 		logger.Debugf(logModule, "dto %v", dto)
+		sf, err := adapters.DTOSplitFileToDomain(dto)
+		if err != nil {
+			return dispatcher.DispatchReply{Code: 5, Message: err.Error()}, err
+		}
+		sf.PrepareEditorSave(nil)
+		dto = adapters.DomainSplitFileToDTO(sf)
 		err = machine.repoService.SaveSplitFile(dto)
 		if err != nil {
 			return dispatcher.DispatchReply{Code: 4, Message: "failed to save dto: " + err.Error()}, err
@@ -72,10 +78,6 @@ func (n *NewFile) Receive(c command.Command, payload *string) (dispatcher.Dispat
 		logger.Infof(logModule,
 			"new split file saved")
 		_ = machine.skinProvider.SetSkin(dto.SelectedSkin, false)
-		sf, err := adapters.DTOSplitFileToDomain(dto)
-		if err != nil {
-			return dispatcher.DispatchReply{Code: 5, Message: err.Error()}, err
-		}
 		logger.Debugf(logModule, "sf %v", sf)
 		machine.sessionService.SetLoadedSplitFile(sf)
 		go machine.updateWorldRecord()
