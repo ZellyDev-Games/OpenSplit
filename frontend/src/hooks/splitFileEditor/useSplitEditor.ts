@@ -45,7 +45,7 @@ export default function useSplitEditor(splitFilePayload: SplitFilePayload | null
         ...metadata,
         ...segments,
 
-        editing: splitFilePayload !== null,
+        editing: Boolean(splitFilePayload?.id),
 
         saveSplitFile,
     };
