@@ -177,15 +177,12 @@ func deepCopySplits(inSplits map[uuid.UUID]Split) map[uuid.UUID]Split {
 func deepCopySegments(list []Segment) []Segment {
 	out := make([]Segment, len(list))
 	for i, s := range list {
-		out[i] = Segment{
-			ID:       s.ID,
-			Name:     s.Name,
-			Gold:     s.Gold,
-			Average:  s.Average,
-			PB:       s.PB,
-			Icon:     s.Icon,
-			Children: deepCopySegments(s.Children),
+		if s.InitialTimes != nil {
+			times := *s.InitialTimes
+			s.InitialTimes = &times
 		}
+		s.Children = deepCopySegments(s.Children)
+		out[i] = s
 	}
 	return out
 }
