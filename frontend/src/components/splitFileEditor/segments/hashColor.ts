@@ -1,7 +1,5 @@
 import { hashStringToInt } from "./hash";
 
-export type GroupCtx = { bg: string };
-
 export function colorFromId(id: string): string {
     const n = hashStringToInt(id);
 
