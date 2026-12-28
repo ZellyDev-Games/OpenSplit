@@ -583,6 +583,7 @@ func (s *Service) saveSplitFile() error {
 		return errors.New(msg)
 	}
 
+	sf.RebuildStatistics()
 	dto := adapters.DomainSplitFileToDTO(sf)
 
 	logger.Debug(
