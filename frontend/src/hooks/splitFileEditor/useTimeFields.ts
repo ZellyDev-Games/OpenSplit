@@ -1,64 +1,52 @@
-import { ForwardedRef, useEffect, useImperativeHandle, useState } from "react";
+import { useState } from "react";
 
 import { msToParts } from "../../components/splitter/timer/timerUtils";
 
-type UseTimeFieldsProps = {
-    time: number | null;
-    onChange?: (millis: number) => void;
-    showMilliseconds?: boolean;
+export type TimeFieldsProps = {
+    time: number;
+    offset: number;
+    showMilliseconds: boolean;
+    onChange: (duration: number) => void;
 };
 
-export type TimeFieldsHandle = {
-    getMillis(): number;
-};
+function parts(time: number, milliseconds: boolean) {
+    if (time < 0) return ["", "", "", ""];
+    const p = msToParts(time);
+    return [
+        String(p.hours),
+        String(p.minutes),
+        String(p.seconds),
+        milliseconds ? String(p.milliseconds).padStart(3, "0") : String(p.centis).padStart(2, "0"),
+    ];
+}
 
-export function useTimeFields(props: UseTimeFieldsProps, ref: ForwardedRef<TimeFieldsHandle>) {
-    const [hours, setHours] = useState("");
-    const [minutes, setMinutes] = useState("");
-    const [seconds, setSeconds] = useState("");
-    const [fraction, setFraction] = useState("");
+export function useTimeFields({ time, offset, showMilliseconds, onChange }: TimeFieldsProps) {
+    // Keep partially typed fields intact while moving between parts of a time.
+    const [draft, setDraft] = useState<string[] | null>(null);
+    const fields = draft ?? parts(time, showMilliseconds);
 
-    useEffect(() => {
-        if (props.time == null || props.time < 0) {
-            setHours("");
-            setMinutes("");
-            setSeconds("");
-            setFraction("");
+    function edit(index: number, value: string) {
+        if (!/^\d*$/.test(value)) return;
+        const next = fields.slice();
+        next[index] = value;
+        const [h, m, s, f] = next;
+        const base = Number(h) * 3600000 + Number(m) * 60000 + Number(s) * 1000;
+        const fraction = Number(f.padEnd(3, "0"));
+        const total = base + fraction;
+        if (!Number.isSafeInteger(total)) return;
+
+        if (value === "" && total === 0) {
+            setDraft(null);
+            onChange(-1);
             return;
         }
 
-        const p = msToParts(props.time);
+        setDraft(next);
+        // Keep the hidden millisecond digit when changing only H, M or S.
+        const remainder = !showMilliseconds && index !== 3 && time >= 0 ? time % 10 : 0;
+        const duration = total + remainder - offset;
+        if (duration >= 0) onChange(duration);
+    }
 
-        setHours(String(p.hours));
-        setMinutes(String(p.minutes));
-        setSeconds(String(p.seconds));
-        setFraction(props.showMilliseconds ? String(props.time % 1000).padStart(3, "0") : String(p.centis));
-    }, [props.time, props.showMilliseconds]);
-
-    const getMillis = (h = hours, m = minutes, s = seconds, f = fraction) => {
-        const base = Number(h || 0) * 3600000 + Number(m || 0) * 60000 + Number(s || 0) * 1000;
-        return base + (props.showMilliseconds ? Number((f || "0").padEnd(3, "0").slice(0, 3)) : Number(f || 0) * 10);
-    };
-
-    const emitChange = (h = hours, m = minutes, s = seconds, f = fraction) => {
-        props.onChange?.(getMillis(h, m, s, f));
-    };
-
-    useImperativeHandle(ref, () => ({
-        getMillis,
-    }));
-
-    return {
-        hours,
-        minutes,
-        seconds,
-        fraction,
-
-        setHours,
-        setMinutes,
-        setSeconds,
-        setFraction,
-
-        emitChange,
-    };
+    return { fields, edit, finish: () => setDraft(null) };
 }
