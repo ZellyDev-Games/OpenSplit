@@ -2,7 +2,6 @@ import { useEffect } from "react";
 
 import { WindowCenter } from "../../../wailsjs/runtime/runtime";
 import SplitFilePayload from "../../models/splitFilePayload";
-import { log } from "../../utils/logger";
 import { useSaveSplitFile } from "./useSaveSplitFile";
 import { useSegmentEditor } from "./useSegmentEditor";
 import { useSplitMetadata } from "./useSplitMetadata";
@@ -15,9 +14,6 @@ export default function useSplitEditor(splitFilePayload: SplitFilePayload | null
     const metadata = useSplitMetadata(splitFilePayload);
 
     const segments = useSegmentEditor(splitFilePayload?.segments ?? []);
-
-    log.debug(metadata.categoryID);
-    log.debug(metadata.gameID);
 
     const saveSplitFile = useSaveSplitFile({
         splitFilePayload,
