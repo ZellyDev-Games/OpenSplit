@@ -30,7 +30,9 @@ export function IconButton({ icon, tooltip, show = true, onClick }: IconButtonPr
             return;
         }
 
-        const container = button.closest<HTMLElement>(".datagrid-scroll");
+        const grid = button.closest<HTMLElement>(".datagrid-scroll");
+        const container =
+            grid && getComputedStyle(grid).overflowY === "visible" ? grid.closest<HTMLElement>("form") : grid;
 
         if (!container) {
             return;
@@ -154,13 +156,14 @@ export function IconButton({ icon, tooltip, show = true, onClick }: IconButtonPr
         resizeObserver.observe(tooltipElement);
 
         window.addEventListener("resize", updatePosition);
-        scrollContainer.addEventListener("scroll", updatePosition);
+        // Dismiss the tooltip instead of measuring and rendering it every scroll frame.
+        scrollContainer.addEventListener("scroll", hideTooltip, { once: true });
 
         return () => {
             resizeObserver.disconnect();
 
             window.removeEventListener("resize", updatePosition);
-            scrollContainer.removeEventListener("scroll", updatePosition);
+            scrollContainer.removeEventListener("scroll", hideTooltip);
         };
     }, [tooltipVisible, tooltip, tooltipContainer]);
 
