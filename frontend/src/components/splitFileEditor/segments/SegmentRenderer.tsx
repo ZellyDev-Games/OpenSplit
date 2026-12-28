@@ -51,13 +51,6 @@ export function renderSegmentRows({
 
         const hasChildren = children.length > 0;
 
-        const displayAverage =
-            segment.average < 0 ? -1 : showCumulativeTimes ? running.avg + segment.average : segment.average;
-
-        const displayPB = segment.pb < 0 ? -1 : showCumulativeTimes ? running.pb + segment.pb : segment.pb;
-
-        const displayGold = segment.gold < 0 ? -1 : showCumulativeTimes ? running.gold + segment.gold : segment.gold;
-
         const childResult = hasChildren
             ? renderSegmentRows({
                   segments: children,
@@ -83,9 +76,9 @@ export function renderSegmentRows({
                 depth={depth}
                 index={i}
                 inheritedGroup={inheritedGroup}
-                average={displayAverage}
-                pb={displayPB}
-                gold={displayGold}
+                averageOffset={showCumulativeTimes ? running.avg : 0}
+                pbOffset={showCumulativeTimes ? running.pb : 0}
+                goldOffset={showCumulativeTimes ? running.gold : 0}
                 showMilliseconds={showMilliseconds}
                 setSegments={setSegments}
                 onDelete={onDelete}
