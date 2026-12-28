@@ -1,5 +1,6 @@
 @layer components {
     .datagrid-container {
+        container: segment-grid / size;
         height: 100px;
         padding-right: 5px;
         flex-grow: 1;
@@ -12,8 +13,18 @@
 
         height: 100%;
 
-        overflow-x: auto;
+        contain: paint;
+        overflow-x: hidden;
         overflow-y: auto;
+    }
+
+    /* If metadata leaves less than a header and two rows, scroll the whole form. */
+    @container segment-grid (height < 230px) {
+        .datagrid-scroll {
+            height: auto;
+            contain: none;
+            overflow: visible;
+        }
     }
 
     .datagrid {
@@ -22,7 +33,7 @@
         flex: 1 1 auto;
         min-width: 0;
 
-        border-collapse: collapse;
+        border-collapse: separate;
     }
 
     .datagrid thead {
@@ -32,22 +43,16 @@
     }
 
     .datagrid th {
-        position: sticky;
-        top: 0;
-
         background-color: #640199;
 
         text-align: left;
         height: 40px;
         padding-left: 10px;
-
-        z-index: 100;
     }
 
     .datagrid td {
-        position: relative;
-
-        border: 1px solid #666;
+        border: solid #666;
+        border-width: 0 1px 1px 0;
         background-color: #282828;
     }
 
