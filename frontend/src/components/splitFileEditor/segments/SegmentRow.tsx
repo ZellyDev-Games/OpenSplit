@@ -24,11 +24,11 @@ type SegmentRowProps = {
 
     index: number;
 
-    average: number;
+    averageOffset: number;
 
-    pb: number;
+    pbOffset: number;
 
-    gold: number;
+    goldOffset: number;
     showMilliseconds: boolean;
 
     inheritedGroup: string | null;
@@ -46,9 +46,9 @@ function SegmentRow({
     segment,
     depth,
     index,
-    average,
-    pb,
-    gold,
+    averageOffset,
+    pbOffset,
+    goldOffset,
     showMilliseconds,
     inheritedGroup,
     setSegments,
@@ -80,9 +80,9 @@ function SegmentRow({
 
             <SegmentTimeCells
                 segment={segment}
-                average={average}
-                pb={pb}
-                gold={gold}
+                averageOffset={averageOffset}
+                pbOffset={pbOffset}
+                goldOffset={goldOffset}
                 showMilliseconds={showMilliseconds}
                 onUpdate={onUpdate}
             />
