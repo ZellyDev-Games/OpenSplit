@@ -1,6 +1,6 @@
 module github.com/zellydev-games/opensplit
 
-go 1.26.4
+go 1.26.8
 
 require (
 	github.com/godbus/dbus/v5 v5.2.2
