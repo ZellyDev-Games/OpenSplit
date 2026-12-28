@@ -19,10 +19,9 @@ export default function VariableSelector({
     }
 
     return (
-        <>
-            <label>Variables</label>
-
-            <div className="variable-row">
+        <div className="variable-row" role="group" aria-labelledby="variable-heading">
+            <div className="variable-fields">
+                <span id="variable-heading">Variables</span>
                 {variables.map((variable) => (
                     <VariableField
                         key={variable.id}
@@ -37,6 +36,6 @@ export default function VariableSelector({
                     />
                 ))}
             </div>
-        </>
+        </div>
     );
 }
