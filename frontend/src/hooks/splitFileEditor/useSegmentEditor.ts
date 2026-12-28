@@ -1,8 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import SegmentPayload from "../../models/segmentPayload";
 import { cloneSegments } from "./segmentClone";
 import { updateSegmentRecursive } from "./segmentUpdate";
+import { withParentTimes } from "./useSegmentRows";
 
 export function useSegmentEditor(initialSegments: SegmentPayload[]) {
     const [segments, setSegments] = useState<SegmentPayload[]>(() => cloneSegments(initialSegments));
@@ -30,7 +31,7 @@ export function useSegmentEditor(initialSegments: SegmentPayload[]) {
     }, []);
 
     return {
-        segments,
+        segments: useMemo(() => withParentTimes(segments), [segments]),
         setSegments,
 
         showCumulativeTimes,
