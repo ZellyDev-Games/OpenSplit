@@ -1,24 +1,44 @@
 @layer components {
     .variable-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 16px;
-        align-items: flex-start;
+        padding-block: 6px;
+        --heading-width: 100px;
+        --field-gap: 12px;
+    }
+
+    #variable-heading {
+        /* Align with the first dropdown even when a variable name wraps. */
+        position: absolute;
+        grid-row: 1 / 2;
+        bottom: 0;
+        right: calc(100% + var(--field-gap));
+        width: var(--heading-width);
+        text-align: center;
+    }
+
+    .variable-fields {
+        position: relative;
+        margin-left: calc(var(--heading-width) + var(--field-gap));
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+        gap: var(--field-gap);
+        align-items: end;
     }
 
     .variable {
-        display: flex;
-        flex-direction: column;
+        display: grid;
         gap: 4px;
-        min-width: 180px;
-        flex: 1 1 180px;
+        min-width: 0;
     }
 
     .variable label {
+        left: 0;
         font-weight: 600;
+        line-height: 20px;
+        overflow-wrap: anywhere;
     }
 
     .variable select {
+        min-width: 0;
         width: 100%;
     }
 }
