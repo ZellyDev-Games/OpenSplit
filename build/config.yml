@@ -6,7 +6,7 @@ info:
     productIdentifier: com.zellydevgames.opensplit
     description: Speedrun split timer
     comments: Speedrun split timer
-    version: "0.0.5"
+    version: "0.0.6"
     maintainer: Jeremy Smitherman <zelly@zellydevgames.com>
 
 dev_mode:
