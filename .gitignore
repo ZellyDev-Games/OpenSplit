@@ -8,10 +8,12 @@ coverage.out
 .zed/
 
 # Ignoring generated stuff
+.task/
 frontend/node_modules/
 build/
 frontend/dist/
 frontend/wailsjs/
+frontend/bindings/
 frontend/package-lock.json
 tools/livesplitImageExtractor/Program.exe
 frontend/src/models/command.ts
