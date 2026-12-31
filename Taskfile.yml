@@ -1,9 +1,25 @@
 version: "3"
 
 vars:
+    # Go installs the CLI outside PATH on some systems.
+    WAILS3:
+        sh: |
+            if command -v wails3 >/dev/null 2>&1; then
+                echo wails3
+            elif command -v wails >/dev/null 2>&1 && [[ "$(wails version 2>&1)" == v3.* ]]; then
+                echo wails
+            else
+                bin=$(go env GOBIN)
+                if [ -z "$bin" ]; then
+                    gopath=$(go env GOPATH)
+                    bin="${gopath%%{{if eq OS "windows"}};{{else}}:{{end}}*}/bin"
+                fi
+                printf '%s/wails3%s' "$bin" "$(go env GOEXE)"
+            fi
     FRONTEND_DIR: frontend
     FRONTEND_DIST: "{{.FRONTEND_DIR}}/dist"
-    VERSION: "{{.GIT_TAG}}"
+    BINARY: 'build/bin/OpenSplit{{if eq OS "windows"}}.exe{{end}}'
+    HOTKEY_TAGS: '{{if .WAILS_TAGS}}{{.WAILS_TAGS}}{{else if and (eq OS "linux") (or (eq .XDG_SESSION_TYPE "wayland") (eq .XDG_SESSION_TYPE "x11"))}}{{.XDG_SESSION_TYPE}}{{end}}'
 
 tasks:
     default:
@@ -34,35 +50,63 @@ tasks:
                 {{end}}
 
     dev:
-        desc: Start Wails dev server
-        deps:
-            - generate-commands
+        desc: Start Wails with Vite hot reload
+        deps: [frontend-install]
         cmds:
-            - |
-                {{if eq OS "windows"}}
-                task wails-dev-win
-                {{else}}
-                task wails-run ACTION=dev
-                {{end}}
+            - '"{{.WAILS3}}" dev -port 9245'
+
+    frontend-install:
+        dir: frontend
+        sources: [package.json, package-lock.json]
+        generates: [node_modules/.package-lock.json]
+        cmds:
+            - npm ci --no-audit
+
+    bindings:
+        desc: Generate Wails TypeScript bindings and command constants
+        deps: [ensure-dist, generate-commands]
+        cmds:
+            - '"{{.WAILS3}}" generate bindings -ts -i'
+
+    platform-assets:
+        platforms: [windows, darwin]
+        cmds:
+            - '"{{.WAILS3}}" update build-assets -only {{OS}} -config build/config.yml -name OpenSplit -binaryname OpenSplit -productcopyright "" {{if .GIT_TAG}}-productversion "{{.GIT_TAG}}"{{end}}'
+
+    windows-resources:
+        platforms: [windows]
+        deps: [platform-assets]
+        cmds:
+            - '"{{.WAILS3}}" generate syso -arch {{ARCH}} -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_{{ARCH}}.syso'
+
+    compile-dev:
+        deps: [bindings, windows-resources]
+        cmds:
+            - go build -tags "{{.HOTKEY_TAGS}}" -o "{{.BINARY}}" .
+
+    run:
+        cmds:
+            - '"{{.BINARY}}"'
 
     build:
         desc: Production build
-        deps:
-            - ensure-dist
-            - generate-commands
+        deps: [frontend-install, bindings, windows-resources]
         cmds:
-            - |
-                {{if eq OS "windows"}}
-                powershell -NoProfile -Command "try { Remove-Item -Recurse -Force 'build/bin' -ErrorAction Stop } catch { } ; exit 0"
-                {{else}}
-                rm -rf build/bin
-                {{end}}
-            - |
-                {{if eq OS "windows"}}
-                task wails-build-win
-                {{else}}
-                task wails-run ACTION=build
-                {{end}}
+            - npm --prefix frontend run build
+            - go build -trimpath -tags "production{{if .HOTKEY_TAGS}},{{.HOTKEY_TAGS}}{{end}}" -ldflags "-s -w{{if eq OS "windows"}} -H windowsgui{{end}}" -o "{{.BINARY}}" .
+            - task: mac-bundle
+
+    mac-bundle:
+        platforms: [darwin]
+        deps: [platform-assets]
+        vars:
+            CONTENTS: build/bin/OpenSplit.app/Contents
+        cmds:
+            - mkdir -p "{{.CONTENTS}}/MacOS" "{{.CONTENTS}}/Resources"
+            - cp "{{.BINARY}}" "{{.CONTENTS}}/MacOS/OpenSplit"
+            - cp build/darwin/Info.plist "{{.CONTENTS}}/Info.plist"
+            - '"{{.WAILS3}}" generate icons -input build/appicon.png -macfilename "{{.CONTENTS}}/Resources/icons.icns" -windowsfilename ""'
+            - codesign --force --deep --sign - build/bin/OpenSplit.app
 
     test:
         desc: Run Go tests
@@ -105,95 +149,6 @@ tasks:
                 {{else}}
                 bash -lc 'if [ -f "package.json" ] && npm -s run | grep -q "^  fmt"; then npm run -s fmt; else npx -y prettier@latest --log-level warn --write "**/*.{ts,tsx,js,jsx,css,scss,html,json,md}"; fi'
                 {{end}}
-
-    # ------------------------------------------------------------
-    # Shared Wails runner for linux/darwin (computes tags + CGO once)
-    # Call with: task wails-run ACTION=dev
-    #            task wails-run ACTION=build
-    # ------------------------------------------------------------
-    wails-run:
-        desc: Run Wails with computed tags (linux/darwin)
-        deps:
-            - ensure-dist
-        platforms: [linux, darwin]
-        vars:
-            ACTION: '{{.ACTION | default "dev"}}'
-            CGO_ENABLED:
-                sh: |
-                    echo 1
-
-            # If env WAILS_TAGS is set (e.g. by GHA), use it.
-            # Otherwise, compute tags dynamically for local dev.
-            WAILS_TAGS:
-                sh: |
-                    set -euo pipefail
-
-                    if [ -n "${WAILS_TAGS+x}" ]; then
-                      # env var exists (may be empty)
-                      echo "${WAILS_TAGS}"
-                      exit 0
-                    fi
-
-                    # --- dynamic fallback ---
-                    if [ "{{OS}}" != "linux" ]; then
-                      echo ""
-                      exit 0
-                    fi
-
-                    tags=""
-
-                    if [ "${XDG_SESSION_TYPE:-}" = "x11" ]; then
-                      tags="x11"
-                    elif [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
-                      tags="wayland"
-                    fi
-
-                    if command -v pkg-config >/dev/null 2>&1; then
-                      if pkg-config --exists webkit2gtk-4.1; then
-                        if [ -n "$tags" ]; then tags="$tags,webkit2_41"; else tags="webkit2_41"; fi
-                      elif pkg-config --exists webkit2gtk-4.0; then
-                        if [ -n "$tags" ]; then tags="$tags,webkit2_40"; else tags="webkit2_40"; fi
-                      fi
-                    fi
-
-                    echo "$tags"
-
-            WAILS_TAG_ARGS:
-                sh: |
-                    set -euo pipefail
-                    tags='{{.WAILS_TAGS}}'
-                    if [ -n "$tags" ]; then
-                      echo "-tags=$tags"
-                    else
-                      echo ""
-                    fi
-        cmds:
-            - |
-                set -euo pipefail
-                echo "ACTION={{.ACTION}}"
-                echo "CGO_ENABLED={{.CGO_ENABLED}}"
-                echo "WAILS_TAGS={{.WAILS_TAGS}}"
-                if [ "{{.ACTION}}" = "dev" ]; then
-                  CGO_ENABLED={{.CGO_ENABLED}} wails dev {{.WAILS_TAG_ARGS}}
-                else
-                  CGO_ENABLED={{.CGO_ENABLED}} wails build -clean {{.WAILS_TAG_ARGS}}
-                fi
-
-    wails-dev-win:
-        desc: Run wails dev (windows)
-        deps:
-            - ensure-dist
-        platforms: [windows]
-        cmds:
-            - wails dev
-
-    wails-build-win:
-        desc: Run wails build (windows)
-        deps:
-            - ensure-dist
-        platforms: [windows]
-        cmds:
-            - wails build -clean
 
     package-default-skin:
         desc: "Zips all files in SRC_DIR (excluding the folder itself) using Compress-Archive"
