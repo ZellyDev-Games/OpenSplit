@@ -10,7 +10,9 @@ coverage.out
 # Ignoring generated stuff
 .task/
 frontend/node_modules/
-build/
+build/*
+!build/config.yml
+*.syso
 frontend/dist/
 frontend/wailsjs/
 frontend/bindings/
