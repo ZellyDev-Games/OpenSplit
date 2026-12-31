@@ -1,6 +1,6 @@
+import { SearchCategories } from "@bindings/speedrun/service";
 import { useEffect, useState } from "react";
 
-import { SearchCategories } from "../../../wailsjs/go/speedrun/Service";
 import { Category } from "../../components/splitFileEditor/types/game";
 import { log } from "../../utils/logger";
 
@@ -18,7 +18,7 @@ export function useCategorySearch(gameID: string) {
             const result = await SearchCategories(gameID);
             log.debug("categories:", result);
 
-            setCategories(result.data);
+            setCategories(result.data ?? []);
         };
 
         void load();

@@ -1,12 +1,11 @@
+import { Events } from "@wailsio/runtime";
 import { useEffect, useState } from "react";
-
-import { EventsOn } from "../../../wailsjs/runtime";
 
 export function useTimer(initial = 0) {
     const [time, setTime] = useState(initial);
 
     useEffect(() => {
-        return EventsOn("timer:update", (value: number) => {
+        return Events.On("timer:update", ({ data: value }) => {
             setTime(value);
         });
     }, []);

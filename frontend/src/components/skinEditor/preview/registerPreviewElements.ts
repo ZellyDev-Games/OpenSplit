@@ -1,4 +1,5 @@
-import { Dispatch } from "../../../../wailsjs/go/dispatcher/Service";
+import { Dispatch } from "@bindings/dispatcher/service";
+
 import { Command } from "../../../models/command";
 import type { SkinElement } from "../../../models/skin/element";
 

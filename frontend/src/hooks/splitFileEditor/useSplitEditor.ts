@@ -1,6 +1,6 @@
+import { Window } from "@wailsio/runtime";
 import { useEffect } from "react";
 
-import { WindowCenter } from "../../../wailsjs/runtime/runtime";
 import SplitFilePayload from "../../models/splitFilePayload";
 import { useSaveSplitFile } from "./useSaveSplitFile";
 import { useSegmentEditor } from "./useSegmentEditor";
@@ -8,7 +8,7 @@ import { useSplitMetadata } from "./useSplitMetadata";
 
 export default function useSplitEditor(splitFilePayload: SplitFilePayload | null) {
     useEffect(() => {
-        WindowCenter();
+        Window.Center();
     }, []);
 
     const metadata = useSplitMetadata(splitFilePayload);

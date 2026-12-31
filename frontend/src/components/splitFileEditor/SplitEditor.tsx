@@ -8,7 +8,8 @@
  * skins, timing information, and export.
  */
 
-import { Dispatch, ExportSplitFile } from "../../../wailsjs/go/dispatcher/Service";
+import { Dispatch, ExportSplitFile } from "@bindings/dispatcher/service";
+
 import useSplitEditor from "../../hooks/splitFileEditor/useSplitEditor";
 import { Command } from "../../models/command";
 import SplitFilePayload from "../../models/splitFilePayload";

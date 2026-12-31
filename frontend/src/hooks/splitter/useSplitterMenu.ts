@@ -1,6 +1,6 @@
+import { Dispatch } from "@bindings/dispatcher/service";
 import { SetStateAction, useEffect, useState } from "react";
 
-import { Dispatch } from "../../../wailsjs/go/dispatcher/Service";
 import { Command } from "../../models/command";
 import SessionPayload from "../../models/sessionPayload";
 import { log } from "../../utils/logger";

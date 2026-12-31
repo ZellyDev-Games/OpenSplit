@@ -1,6 +1,6 @@
+import { Window } from "@wailsio/runtime";
 import { useEffect } from "react";
 
-import { WindowSetMinSize } from "../../../wailsjs/runtime/runtime";
 import { getMinimum } from "../../components/splitter/utils/css";
 import { calculateSplitListMinimumSize, updateSplitListMinimumWidths } from "../../components/splitter/utils/splitList";
 import { calculateSplitterMinimumSize } from "../../components/splitter/utils/splitter";
@@ -226,7 +226,7 @@ export function useSplitterMinimumSize(splitterRef: React.RefObject<HTMLDivEleme
 
                 previousMinimum = minimum;
 
-                log.debug("[SplitterMinimumSize] WindowSetMinSize", {
+                log.debug("[SplitterMinimumSize] Window.SetMinSize", {
                     width: minimum.width,
                     height: minimum.height,
                 });
@@ -239,7 +239,7 @@ export function useSplitterMinimumSize(splitterRef: React.RefObject<HTMLDivEleme
                         .height,
                 });
 
-                WindowSetMinSize(minimum.width, minimum.height);
+                Window.SetMinSize(minimum.width, minimum.height);
             });
         };
 

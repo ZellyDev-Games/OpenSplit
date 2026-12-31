@@ -1,6 +1,6 @@
+import { Events } from "@wailsio/runtime";
 import { Dispatch, SetStateAction, useEffect, useState } from "react";
 
-import { EventsOn } from "../../../wailsjs/runtime";
 import { log } from "../../utils/logger";
 
 export enum CompareAgainst {
@@ -36,9 +36,9 @@ export function useComparison(controlled?: Comparison, onChange?: Dispatch<SetSt
             log.debug("Comparison mode changed", comparison);
         };
 
-        const left = EventsOn("comparison:left", () => rotate(-1));
+        const left = Events.On("comparison:left", () => rotate(-1));
 
-        const right = EventsOn("comparison:right", () => rotate(1));
+        const right = Events.On("comparison:right", () => rotate(1));
 
         return () => {
             left();

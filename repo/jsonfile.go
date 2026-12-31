@@ -1,7 +1,6 @@
 package repo
 
 import (
-	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -9,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"github.com/zellydev-games/opensplit/logger"
 )
 
@@ -21,13 +19,10 @@ import (
 // a promise instead of fulfilling it so that it doesn't try to do anything with an empty data structure.
 var ErrUserCancelledSave = errors.New("user cancelled file open operation")
 
-// RuntimeProvider wraps Wails.runtimeProvider calls to allow for DI for testing.
+// RuntimeProvider prompts for split file locations.
 type RuntimeProvider interface {
-	Startup(ctx context.Context)
-	SaveFileDialog(runtime.SaveDialogOptions) (string, error)
-	OpenFileDialog(runtime.OpenDialogOptions) (string, error)
-	MessageDialog(runtime.MessageDialogOptions) (string, error)
-	Quit()
+	SaveFileDialog(directory, filename string) (string, error)
+	OpenFileDialog(directory string) (string, error)
 }
 
 // FileProvider wraps os hooks and file operations to allow DI for testing.
@@ -82,15 +77,7 @@ func (j *JsonFile) SaveSplitFile(payload []byte, identifier string, export bool)
 	}
 
 	if export || workingFileName == "" {
-		workingFileName, err = j.runtimeProvider.SaveFileDialog(runtime.SaveDialogOptions{
-			Title:            "Save OpenSplit File",
-			DefaultDirectory: defaultDirectory,
-			DefaultFilename:  identifier,
-			Filters: []runtime.FileFilter{{
-				DisplayName: "OpenSplit Files",
-				Pattern:     "*.osf",
-			}},
-		})
+		workingFileName, err = j.runtimeProvider.SaveFileDialog(defaultDirectory, identifier)
 
 		if err != nil {
 			logger.Errorf(logModule, "failed to get path from save file dialog: %s", err.Error())
@@ -159,14 +146,7 @@ func (j *JsonFile) LoadSplitFile() ([]byte, error) {
 		return nil, err
 	}
 
-	filename, err := j.runtimeProvider.OpenFileDialog(runtime.OpenDialogOptions{
-		Title:            "load OpenSplit File",
-		DefaultDirectory: defaultDirectory,
-		Filters: []runtime.FileFilter{{
-			DisplayName: "OpenSplit Files",
-			Pattern:     "*.osf",
-		}},
-	})
+	filename, err := j.runtimeProvider.OpenFileDialog(defaultDirectory)
 
 	if err != nil {
 		logger.Errorf(logModule, "failed to get path from open file dialog: %s", err.Error())

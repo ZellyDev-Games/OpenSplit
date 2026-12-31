@@ -2,28 +2,24 @@ package main
 
 import (
 	"compress/gzip"
-	"context"
 	"embed"
 	"errors"
 	"io"
 	"log/slog"
-	"net/http"
 	"os"
-	"os/signal"
 	"path"
 	"path/filepath"
 	"sort"
 	"strings"
-	"sync"
-	"syscall"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/zellydev-games/opensplit/autosplitter"
 	"github.com/zellydev-games/opensplit/bridge"
 	"github.com/zellydev-games/opensplit/command"
 	"github.com/zellydev-games/opensplit/config"
 	"github.com/zellydev-games/opensplit/dispatcher"
+	"github.com/zellydev-games/opensplit/dto"
 	"github.com/zellydev-games/opensplit/hotkeys"
 	"github.com/zellydev-games/opensplit/logger"
 	"github.com/zellydev-games/opensplit/platform"
@@ -34,10 +30,6 @@ import (
 	"github.com/zellydev-games/opensplit/speedrun"
 	"github.com/zellydev-games/opensplit/statemachine"
 	"github.com/zellydev-games/opensplit/timer"
-
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 )
 
 //go:embed all:frontend/dist
@@ -45,17 +37,36 @@ var assets embed.FS
 
 const logModule = "main"
 
-var (
-	shutdownOnce sync.Once
-	shutdownDone = make(chan struct{})
-
-	globalHotkeyProvider statemachine.GlobalHotkeyProvider
-)
+func init() {
+	application.RegisterEvent[application.Void]("ui:ready")
+	application.RegisterEvent[dto.SplitterWindow]("window:dimensions")
+	application.RegisterEvent[int64]("timer:update")
+	application.RegisterEvent[bool]("hotkeys:global-state")
+	application.RegisterEvent[string]("skin:reload")
+	application.RegisterEvent[application.Void]("comparison:left")
+	application.RegisterEvent[application.Void]("comparison:right")
+}
 
 // main initializes all OpenSplit services, starts the Wails application,
 // and coordinates application startup and shutdown.
 func main() {
-	runtimeProvider := platform.NewWailsRuntime()
+	app := application.New(application.Options{
+		Name:   "OpenSplit",
+		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
+		Mac:    application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+	})
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:            "OpenSplit",
+		Width:            320,
+		Height:           580,
+		MinWidth:         100,
+		MinHeight:        100,
+		Frameless:        true,
+		AlwaysOnTop:      true,
+		BackgroundColour: application.NewRGB(27, 38, 54),
+		URL:              "/",
+	})
+	runtimeProvider := platform.NewWailsRuntime(app, window)
 	fileProvider := platform.NewFileRuntime()
 
 	_, logDir, skinDir, splitFileDir := setupPaths(fileProvider)
@@ -84,143 +95,108 @@ func main() {
 
 	// Build dispatcher that can receive commands from frontend or backend and dispatch them to the state machine
 	folderProvider := platform.NewFolderProvider(configService)
-	commandDispatcher := dispatcher.NewService(machine, runtimeProvider, folderProvider, repoService)
+	commandDispatcher := dispatcher.NewService(machine, folderProvider, repoService)
 
-	err := wails.Run(&options.App{
-		Title:     "OpenSplit",
-		Width:     320,
-		Height:    580,
-		Frameless: true,
-		AssetServer: &assetserver.Options{
-			Assets: assets,
-			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if len(r.URL.Path) > 7 && r.URL.Path[:7] == "/skins/" {
-					//skinsFileServer.ServeHTTP(w, r)
-					return
-				}
-				http.NotFound(w, r)
-			}),
-		},
-		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
-		OnStartup: func(ctx context.Context) {
-			err := repoService.LoadConfig(configService)
+	app.RegisterService(application.NewService(commandDispatcher))
+	app.RegisterService(application.NewService(skinService))
+	app.RegisterService(application.NewService(speedrunService))
+
+	ctx := app.Context()
+	err := repoService.LoadConfig(configService)
+	if err != nil {
+		if errors.Is(err, repo.ErrConfigMissing) {
+			configService.CreateDefaultConfig()
+			err = repoService.SaveConfig(configService)
 			if err != nil {
-				if errors.Is(err, repo.ErrConfigMissing) {
-					configService.CreateDefaultConfig()
-					err = repoService.SaveConfig(configService)
-					if err != nil {
-						logger.Errorf(logModule, "failed to create default config: %s", err.Error())
-						os.Exit(1)
-					}
-				} else {
-					logger.Errorf(logModule, "failed to load config: %s", err.Error())
-					os.Exit(2)
-				}
+				logger.Errorf(logModule, "failed to create default config: %s", err.Error())
+				os.Exit(1)
 			}
+		} else {
+			logger.Errorf(logModule, "failed to load config: %s", err.Error())
+			os.Exit(2)
+		}
+	}
 
-			// setup hotkey hook
-			provider := hotkeys.SetupHotkeys()
-			globalHotkeyProvider = provider
-			machine.AttachHotkeyProvider(provider)
+	// setup hotkey hook
+	provider := hotkeys.SetupHotkeys()
+	app.OnShutdown(func() {
+		if err := provider.Close(); err != nil {
+			logger.Errorf(logModule, "failed to close global hotkey provider: %v", err)
+		}
+	})
+	machine.AttachHotkeyProvider(provider)
 
-			provider.SetCommandCallback(func(cmd command.Command) {
-				if _, err := machine.ReceiveDispatch(cmd, nil); err != nil {
-					logger.Errorf(
-						logModule,
-						"global hotkey command %d failed: %v",
-						cmd,
-						err,
-					)
-				}
-			})
-
-			if err := provider.Start(ctx); err != nil {
-				logger.Errorf(
-					logModule,
-					"failed to start global hotkey provider: %v",
-					err,
-				)
-			} else if err := provider.Configure(configService.KeyConfig); err != nil {
-				logger.Errorf(
-					logModule,
-					"failed to configure global hotkeys: %v",
-					err,
-				)
-			} else if configService.GlobalHotkeysActive {
-				if err := provider.Enable(); err != nil {
-					logger.Errorf(
-						logModule,
-						"failed to enable global hotkeys: %v",
-						err,
-					)
-				}
-			}
-
-			// startup services
-			timerService.Startup(ctx)
-			runtimeProvider.Startup(ctx)
-			machine.Startup(ctx)
-			speedrunService.Startup()
-
-			// Start UI pumps
-			sessionUIBridge.StartUIPump()
-			timerUIBridge.StartUIPump()
-			configUIBridge.StartUIPump()
-			skinBridge.StartUIPump()
-
-			// Start autosplitter remote control
-			remoteControl := autosplitter.NewSocket(commandDispatcher, 6767)
-			go remoteControl.Listen()
-
-			// Start racetimeGG remote control
-			racetimeControl := racetimegg.NewSocket(commandDispatcher, 6768)
-			machine.SetRunEventCallbacks(
-				racetimeControl.NotifyDone,
-				racetimeControl.NotifyUndone,
-				racetimeControl.NotifyForfeit,
+	provider.SetCommandCallback(func(cmd command.Command) {
+		if _, err := machine.ReceiveDispatch(cmd, nil); err != nil {
+			logger.Errorf(
+				logModule,
+				"global hotkey command %d failed: %v",
+				cmd,
+				err,
 			)
-			go racetimeControl.Listen()
-
-			err = skinService.Startup()
-			if err != nil {
-				logger.Errorf(logModule, "error startup skin server: %v", err)
-				return
-			}
-
-			_, err = skinService.InitListener()
-			if err != nil {
-				logger.Errorf(logModule, "error initializing skin server: %v", err)
-				return
-			}
-
-			err = skinService.EmitSkinModel()
-			if err != nil {
-				logger.Errorf(
-					logModule,
-					"failed initial skin model: %v",
-					err,
-				)
-			}
-
-			go skinService.Serve()
-
-			startInterruptListener(ctx)
-			runtime.WindowSetAlwaysOnTop(ctx, true)
-			runtime.WindowSetMinSize(ctx, 100, 100)
-			logger.Info(logModule, "application startup complete")
-		},
-		OnBeforeClose: func(ctx context.Context) bool {
-			gracefulShutdown()
-			return false
-		},
-		Bind: []interface{}{
-			commandDispatcher,
-			skinService,
-			speedrunService,
-		},
+		}
 	})
 
-	if err != nil {
+	if err := provider.Start(ctx); err != nil {
+		logger.Errorf(
+			logModule,
+			"failed to start global hotkey provider: %v",
+			err,
+		)
+	} else if err := provider.Configure(configService.KeyConfig); err != nil {
+		logger.Errorf(
+			logModule,
+			"failed to configure global hotkeys: %v",
+			err,
+		)
+	} else if configService.GlobalHotkeysActive {
+		if err := provider.Enable(); err != nil {
+			logger.Errorf(
+				logModule,
+				"failed to enable global hotkeys: %v",
+				err,
+			)
+		}
+	}
+
+	// startup services
+	timerService.Startup(ctx)
+	machine.Startup(ctx)
+	speedrunService.Startup()
+
+	// Start UI pumps
+	sessionUIBridge.StartUIPump()
+	timerUIBridge.StartUIPump()
+	configUIBridge.StartUIPump()
+	skinBridge.StartUIPump()
+
+	// Start autosplitter remote control
+	remoteControl := autosplitter.NewSocket(commandDispatcher, 6767)
+	go remoteControl.Listen()
+
+	// Start racetimeGG remote control
+	racetimeControl := racetimegg.NewSocket(commandDispatcher, 6768)
+	machine.SetRunEventCallbacks(
+		racetimeControl.NotifyDone,
+		racetimeControl.NotifyUndone,
+		racetimeControl.NotifyForfeit,
+	)
+	go racetimeControl.Listen()
+
+	if err := skinService.Startup(); err != nil {
+		logger.Errorf(logModule, "error startup skin server: %v", err)
+	} else if _, err := skinService.InitListener(); err != nil {
+		logger.Errorf(logModule, "error initializing skin server: %v", err)
+	} else {
+		if err := skinService.EmitSkinModel(); err != nil {
+			logger.Errorf(logModule, "failed initial skin model: %v", err)
+		}
+		go skinService.Serve()
+	}
+
+	logger.Info(logModule, "application startup complete")
+
+	if err := app.Run(); err != nil {
 		logger.Error(logModule, err.Error())
 		os.Exit(1)
 	}
@@ -272,10 +248,6 @@ func setupLogging(logDir string) {
 	logger.AddHandler(fileHandler)
 }
 
-//func setupSkinServer(skinDir string) http.Handler {
-//	return http.StripPrefix("/skins/", http.FileServer(http.Dir(skinDir)))
-//}
-
 // setupPaths creates the OpenSplit configuration directory structure
 // and returns the application, log, skin, and split-file directories.
 func setupPaths(fileProvider repo.FileProvider) (string, string, string, string) {
@@ -314,57 +286,6 @@ func setupPaths(fileProvider repo.FileProvider) (string, string, string, string)
 	}
 
 	return appDir, logDir, skinDir, splitFileDir
-}
-
-// startInterruptListener installs signal handlers so OpenSplit performs
-// a graceful shutdown when interrupted by the operating system.
-func startInterruptListener(ctx context.Context) {
-	go func() {
-		ch := make(chan os.Signal, 1)
-		signal.Notify(ch, os.Interrupt, syscall.SIGTERM) // disables default exit for these
-		s := <-ch
-		logger.Infof(logModule, "received exit signal %s", s)
-
-		// Do cleanup *now* so we don't depend on Wails calling OnShutdown
-		gracefulShutdown()
-
-		// Ask Wails to quit (this will still call OnShutdown in normal paths)
-		runtime.Quit(ctx)
-
-		// Give Wails a brief moment to unwind; then hard-exit if needed
-		select {
-		case <-shutdownDone:
-		case <-time.After(2 * time.Second):
-		}
-		os.Exit(0)
-	}()
-}
-
-// gracefulShutdown performs one-time cleanup before the application exits.
-func gracefulShutdown() {
-	shutdownOnce.Do(func() {
-		logger.Info(
-			logModule,
-			"performing graceful shutdown",
-		)
-
-		if globalHotkeyProvider != nil {
-			if err := globalHotkeyProvider.Close(); err != nil {
-				logger.Errorf(
-					logModule,
-					"failed to close global hotkey provider: %v",
-					err,
-				)
-			}
-		}
-
-		logger.Info(
-			logModule,
-			"shutdown complete",
-		)
-
-		close(shutdownDone)
-	})
 }
 
 // compressFile compresses src into a gzip archive at dst.

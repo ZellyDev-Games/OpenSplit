@@ -1,6 +1,6 @@
+import { SearchGames } from "@bindings/speedrun/service";
 import { RefObject, useEffect, useState } from "react";
 
-import { SearchGames } from "../../../wailsjs/go/speedrun/Service";
 import { GameMatch } from "../../components/splitFileEditor/types/game";
 
 export default function useGameSearch(value: string, selectingGame: RefObject<boolean>) {
@@ -23,10 +23,10 @@ export default function useGameSearch(value: string, selectingGame: RefObject<bo
             const result = await SearchGames(query);
 
             setGames(
-                result.data.map((g) => ({
+                (result.data ?? []).map((g) => ({
                     id: g.id,
                     name: g.names.international,
-                    platforms: g.platforms,
+                    platforms: g.platforms ?? [],
                 })),
             );
         }, 200);
