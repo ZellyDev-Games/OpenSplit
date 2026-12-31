@@ -1,14 +1,14 @@
 name: Lint
 
 on:
-  push:
-    branches: [ main ]
-    tags:
-      - "*"
-    paths-ignore:
-      - "README.md"
-      - "docs/**"
-      - "**/*.md"
+    push:
+        branches: [main]
+        tags:
+            - "*"
+        paths-ignore:
+            - "README.md"
+            - "docs/**"
+            - "**/*.md"
 
 jobs:
     lint:
@@ -19,11 +19,14 @@ jobs:
 
             - uses: actions/setup-go@v6
               with:
-                  go-version-file: 'go.mod'
+                  go-version-file: "go.mod"
                   cache: true
 
+            - name: Install Wails dependencies
+              run: bash scripts/install-wails-deps.sh
+
             - name: Setup Task
-              uses: go-task/setup-task@v1
+              uses: go-task/setup-task@v2
               with:
                   version: 3.44.1
 
