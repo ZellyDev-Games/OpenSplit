@@ -136,7 +136,7 @@ For larger features, open an issue to discuss approach before coding.
 
 - **Windows**: Global hotkeys are implemented first. When casting OS pointers (e.g., from Win32 callbacks), convert and **immediately copy** into Go values; don’t retain foreign pointers.
 - **macOS/Linux**: Global hotkeys are planned; APIs differ.
-- **Wails builds**: It’s safe to delete `build/bin/` or use `wails build -clean`. Do **not** delete the entire `build/` folder unless the resource files (icons/manifests) are tracked and restored.
+- **Wails builds**: To rebuild from scratch, delete `build/bin/` and run `task build`. Keep `build/config.yml` and the source icons in place.
 
 ---
 
