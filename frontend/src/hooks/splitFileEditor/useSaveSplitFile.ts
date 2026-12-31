@@ -1,6 +1,6 @@
+import { Dispatch } from "@bindings/dispatcher/service";
 import { MouseEvent } from "react";
 
-import { Dispatch } from "../../../wailsjs/go/dispatcher/Service";
 import { SelectedVariable } from "../../components/splitFileEditor/types/variables";
 import { Command } from "../../models/command";
 import SegmentPayload from "../../models/segmentPayload";

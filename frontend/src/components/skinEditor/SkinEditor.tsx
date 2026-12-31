@@ -1,6 +1,6 @@
+import { Dispatch } from "@bindings/dispatcher/service";
 import { useCallback, useState } from "react";
 
-import { Dispatch } from "../../../wailsjs/go/dispatcher/Service";
 import { useSkinEditor } from "../../hooks/skinEditor/useSkinEditor";
 import { useSkinEditorPreview } from "../../hooks/skinEditor/useSkinEditorPreview";
 import { SplitterLayout } from "../../hooks/splitter/useSplitterMenu";

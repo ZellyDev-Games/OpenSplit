@@ -33,11 +33,13 @@ OpenSplit is an open-source, cross-platform speedrun split timer built with **Go
 
 > This is a very high level introduction to getting started with development.  For a more indepth look at the application [check the docs](./docs/getting-started.md)
 
-- **Go** ≥ 1.22 - [Installation](https://go.dev/doc/install)
-- **Node.js** ≥ 20 and **npm** - [Installation](https://nodejs.org/en/download)
-- **Wails v2 CLI** — install with: `go install github.com/wailsapp/wails/v2/cmd/wails@latest`
+- **Go** ≥ 1.26.8 - [Installation](https://go.dev/doc/install)
+- **Node.js** ≥ 22.19 and **npm** - [Installation](https://nodejs.org/en/download)
+- **Wails v3 CLI** — install with: `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`
 - **Task** - install with: `go install github.com/go-task/task/v3/cmd/task@latest`
 - **Git** (on Windows, use **Git Bash** or **PowerShell (pwsh)** for scripts)
+
+- Linux builds need GTK 4 and WebKitGTK 6.0. See [Linux dependencies](./docs/getting-started.md#linux-dependencies).
 
 ### Optional but highly recommended
 
@@ -134,7 +136,7 @@ For larger features, open an issue to discuss approach before coding.
 
 - **Windows**: Global hotkeys are implemented first. When casting OS pointers (e.g., from Win32 callbacks), convert and **immediately copy** into Go values; don’t retain foreign pointers.
 - **macOS/Linux**: Global hotkeys are planned; APIs differ.
-- **Wails builds**: It’s safe to delete `build/bin/` or use `wails build -clean`. Do **not** delete the entire `build/` folder unless the resource files (icons/manifests) are tracked and restored.
+- **Wails builds**: To rebuild from scratch, delete `build/bin/` and run `task build`. Keep `build/config.yml` and the source icons in place.
 
 ---
 

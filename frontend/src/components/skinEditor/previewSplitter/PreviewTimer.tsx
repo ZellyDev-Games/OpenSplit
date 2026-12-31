@@ -1,6 +1,5 @@
+import { Events } from "@wailsio/runtime";
 import { useEffect } from "react";
-
-import { EventsEmit } from "../../../../wailsjs/runtime/runtime";
 
 interface Props {
     value: number;
@@ -9,7 +8,7 @@ interface Props {
 export default function PreviewTimer({ value }: Props) {
     useEffect(() => {
         const frame = requestAnimationFrame(() => {
-            EventsEmit("timer:update", value);
+            Events.Emit("timer:update", value);
         });
 
         return () => {

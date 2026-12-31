@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"github.com/zellydev-games/opensplit/bridge"
 	"github.com/zellydev-games/opensplit/command"
 	"github.com/zellydev-games/opensplit/config"
 	"github.com/zellydev-games/opensplit/dispatcher"
+	"github.com/zellydev-games/opensplit/dto"
 	"github.com/zellydev-games/opensplit/keyinfo"
 	"github.com/zellydev-games/opensplit/logger"
 	"github.com/zellydev-games/opensplit/repo"
@@ -41,17 +41,11 @@ const (
 	CONFIG
 )
 
-// RuntimeProvider wraps Wails.runtimeProvider calls to allow for DI
-// for testing.
+// RuntimeProvider connects state changes to the desktop UI.
 type RuntimeProvider interface {
-	Startup(ctx context.Context)
-	SaveFileDialog(runtime.SaveDialogOptions) (string, error)
-	OpenFileDialog(runtime.OpenDialogOptions) (string, error)
-	MessageDialog(runtime.MessageDialogOptions) (string, error)
+	Confirm(title, message string) (bool, error)
 	EventsEmit(string, ...any)
-	WindowGetSize() (int, int)
-	WindowGetPosition() (int, int)
-	EventsOn(string, func(...any)) func()
+	EventsOn(string, func(any)) func()
 	Quit()
 }
 
@@ -161,7 +155,7 @@ func (s *Service) Startup(ctx context.Context) {
 
 	s.runtimeProvider.EventsOn(
 		"ui:ready",
-		func(...any) {
+		func(any) {
 			logger.Debug(
 				logModule,
 				"ui:ready received",
@@ -609,45 +603,15 @@ func (s *Service) saveSplitFile() error {
 func (s *Service) setupWindowDimensionListener() func() {
 	return s.runtimeProvider.EventsOn(
 		"window:dimensions",
-		func(data ...any) {
-			if !s.saveOnWindowDimensionChanges {
+		func(payload any) {
+			window, ok := payload.(dto.SplitterWindow)
+			if !ok || !s.saveOnWindowDimensionChanges {
 				return
 			}
 
-			logger.Infof(
-				logModule,
-				"Window dimensions have changed: x:%f y:%f w:%f h:%f",
-				data...,
-			)
-
-			x := 10
-			y := 10
-			w := 100
-			h := 100
-
-			if len(data) > 0 {
-				if f, ok := data[0].(float64); ok {
-					x = max(10, int(f))
-				}
-			}
-
-			if len(data) > 1 {
-				if f, ok := data[1].(float64); ok {
-					y = max(10, int(f))
-				}
-			}
-
-			if len(data) > 2 {
-				if f, ok := data[2].(float64); ok {
-					w = max(100, int(f))
-				}
-			}
-
-			if len(data) > 3 {
-				if f, ok := data[3].(float64); ok {
-					h = max(100, int(f))
-				}
-			}
+			x, y := max(10, window.X), max(10, window.Y)
+			w, h := max(100, window.Width), max(100, window.Height)
+			logger.Infof(logModule, "Window dimensions have changed: x:%d y:%d w:%d h:%d", x, y, w, h)
 
 			if err := s.repoService.SaveSplitFileWindowDimensions(
 				x,
@@ -676,22 +640,13 @@ func (s *Service) promptPartialRun() error {
 	run, ok := s.sessionService.Run()
 
 	if ok && !run.Completed {
-		response, err :=
-			s.runtimeProvider.MessageDialog(
-				runtime.MessageDialogOptions{
-					Type:          runtime.QuestionDialog,
-					Title:         "Add partial run splits to session?",
-					Message:       "Do you want to save the splits from this partial run?",
-					Buttons:       []string{"Yes", "No"},
-					DefaultButton: "Yes",
-				},
-			)
+		save, err := s.runtimeProvider.Confirm("Add partial run splits to session?", "Do you want to save the splits from this partial run?")
 
 		if err != nil {
 			return err
 		}
 
-		if response == "Yes" {
+		if save {
 			logger.Info(
 				logModule,
 				"persisting partial run",
@@ -710,28 +665,19 @@ func (s *Service) promptPartialRun() error {
 
 	return nil
 }
+
 func (s *Service) promptDirtySave() (bool, error) {
 	if !s.sessionService.Dirty() {
 		return true, nil
 	}
 
-	response, err :=
-		s.runtimeProvider.MessageDialog(
-			runtime.MessageDialogOptions{
-				Type:          runtime.QuestionDialog,
-				Title:         "Save Changes?",
-				Message:       "You have unsaved runs. Would you like to save them before closing?",
-				Buttons:       []string{"Yes", "No"},
-				DefaultButton: "Yes",
-			},
-		)
+	save, err := s.runtimeProvider.Confirm("Save Changes?", "You have unsaved runs. Would you like to save them before closing?")
 
 	if err != nil {
 		return false, err
 	}
 
-	switch response {
-	case "Yes":
+	if save {
 		logger.Info(
 			logModule,
 			"saving unsaved runs before close",
@@ -742,15 +688,8 @@ func (s *Service) promptDirtySave() (bool, error) {
 		}
 
 		return true, nil
-
-	case "No":
-		logger.Info(
-			logModule,
-			"discarding unsaved runs",
-		)
-
-		return true, nil
 	}
 
-	return false, nil
+	logger.Info(logModule, "discarding unsaved runs")
+	return true, nil
 }

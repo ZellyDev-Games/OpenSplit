@@ -1,5 +1,6 @@
 {
     "compilerOptions": {
+        "paths": { "@bindings/*": ["./bindings/github.com/zellydev-games/opensplit/*"] },
         "target": "esnext",
         "lib": ["esnext", "dom"],
         "module": "commonjs",

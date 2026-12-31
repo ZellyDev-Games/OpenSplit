@@ -1,6 +1,6 @@
+import { Dispatch } from "@bindings/dispatcher/service";
 import { useState } from "react";
 
-import { Dispatch } from "../../../wailsjs/go/dispatcher/Service";
 import { SplitterLayout } from "../../hooks/splitter/useSplitterMenu";
 import { Command } from "../../models/command";
 

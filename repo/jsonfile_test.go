@@ -1,11 +1,8 @@
 package repo
 
 import (
-	"context"
 	"os"
 	"testing"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 type MockFileProvider struct {
@@ -47,21 +44,14 @@ func (m *MockRuntimeProvider) EventsEmit(string, ...any) {
 
 func (m *MockRuntimeProvider) Quit() {}
 
-func (m *MockRuntimeProvider) SaveFileDialog(runtime.SaveDialogOptions) (string, error) {
+func (m *MockRuntimeProvider) SaveFileDialog(string, string) (string, error) {
 	m.SaveCalled++
 	return "testfile", nil
 }
 
-func (m *MockRuntimeProvider) OpenFileDialog(runtime.OpenDialogOptions) (string, error) {
+func (m *MockRuntimeProvider) OpenFileDialog(string) (string, error) {
 	m.LoadCalled++
 	return "testfile.osf", nil
-}
-
-func (m *MockRuntimeProvider) Startup(context.Context) {
-}
-
-func (m *MockRuntimeProvider) MessageDialog(_ runtime.MessageDialogOptions) (string, error) {
-	return "yes", nil
 }
 
 func TestSave(t *testing.T) {

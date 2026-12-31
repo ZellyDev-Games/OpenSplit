@@ -1,8 +1,8 @@
+import { Dispatch, OpenSkinsFolder, OpenSplitFileFolder } from "@bindings/dispatcher/service";
+import { GetAvailableSkins, SetSkin } from "@bindings/skin/service";
+import { Events } from "@wailsio/runtime";
 import { useEffect, useState } from "react";
 
-import { Dispatch, OpenSkinsFolder, OpenSplitFileFolder } from "../../wailsjs/go/dispatcher/Service";
-import { GetAvailableSkins, SetSkin } from "../../wailsjs/go/skin/Service";
-import { EventsOn } from "../../wailsjs/runtime";
 import { Command } from "../models/command";
 import { ConfigPayload, KeyInfo } from "../models/configPayload";
 import { log } from "../utils/logger";
@@ -68,24 +68,27 @@ export default function Config({ configPayload }: ConfigParams) {
         const loadSkins = async () => {
             const skins = await GetAvailableSkins();
             log.debug("Loaded skins", skins);
-            setAvailableSkins(skins);
+            setAvailableSkins(skins ?? []);
         };
 
         void loadSkins();
     }, []);
 
     useEffect(() => {
-        const offHotkey = EventsOn("config:hotkey-recorded", (evt: { command: Command; key_info: KeyInfo }) => {
-            setRecording(null);
+        const offHotkey = Events.On(
+            "config:hotkey-recorded",
+            ({ data: evt }: { data: { command: Command; key_info: KeyInfo } }) => {
+                setRecording(null);
 
-            setConfig((prev) => ({
-                ...prev,
-                key_config: {
-                    ...(prev.key_config ?? {}),
-                    [evt.command]: evt.key_info,
-                },
-            }));
-        });
+                setConfig((prev) => ({
+                    ...prev,
+                    key_config: {
+                        ...(prev.key_config ?? {}),
+                        [evt.command]: evt.key_info,
+                    },
+                }));
+            },
+        );
 
         return () => {
             offHotkey();

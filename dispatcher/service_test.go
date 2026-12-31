@@ -17,7 +17,7 @@ func (r mockDispatchReceiver) ReceiveDispatch(command.Command, *string) (Dispatc
 
 func TestDispatch(t *testing.T) {
 	dr := mockDispatchReceiver{}
-	s := NewService(dr, nil, nil, nil)
+	s := NewService(dr, nil, nil)
 	reply, _ := s.Dispatch(command.SPLIT, nil)
 	if reply.Code != 69 || reply.Message != "Nice." {
 		t.Fatalf("Dispatch expected to return code 69 with message Nice. but got %v: %s", reply.Code, reply.Message)

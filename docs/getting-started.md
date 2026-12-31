@@ -6,15 +6,15 @@
 OpenSplit was created to provide a cross-platform speedrun split timer with a high degree of visual customization via CSS skins.
 
 ## Tech Stack
-Opensplit uses [Wails](https://wails.io) which provides a native application that uses Go and [React with Typescript](https://react.dev/).
+Opensplit uses [Wails v3](https://v3.wails.io/) which provides a native application that uses Go and [React with Typescript](https://react.dev/).
 To effectively contribute you'll need some familiarity with both Go and React.
 
 > If something in this guide is inaccurate, out of date, or doesn't work you are highly encouraged to raise an issue or submit a correction
 
 ## Prerequisites
 #### Follow the installation steps at each link
-* [**Go >= 1.20**](https://go.dev/doc/install)
-  * Ensure that the bin folder modules are installed to is on your system path, you'll need the Wails CLI to be findable by your system
+* [**Go >= 1.26.8**](https://go.dev/doc/install)
+  * Add Go’s bin directory to your PATH if you want to run Go-installed tools directly.
   * Windows after using installer: `setx PATH "$($env:PATH);$env:USERPROFILE\go\bin"`
   * Linux: `echo 'export PATH="$PATH:$HOME/go/bin"' >> ~/.bashrc && source ~/.bashrc`
   * macOS (zsh): `echo 'export PATH="$PATH:$HOME/go/bin"' >> ~/.zshrc && source ~/.zshrc`
@@ -31,9 +31,9 @@ To effectively contribute you'll need some familiarity with both Go and React.
         nvm install --lts
         nvm use --lts 
         ```
-* [**Wails CLI**](https://wails.io/docs/gettingstarted/installation)
-  * install with: `go install github.com/wailsapp/wails/v2/cmd/wails@latest`
-  * Verify installed and Go PATH bin is correctly on path: `wails version`
+* [**Wails v3 CLI**](https://v3.wails.io/)
+  * install with: `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`
+  * Run `task bindings` to verify the installation. Task checks PATH first, then Go’s install directory.
 * [**Task**](https://github.com/go-task/task)
   * install with `go install github.com/go-task/task/v3/cmd/task@latest`
   * Makefile alternative that runs tasks to make your life a bit easier than shell commands via `Taskfile.yml`
@@ -44,8 +44,18 @@ To effectively contribute you'll need some familiarity with both Go and React.
   * Technically optional, but CI runs this and will block PRs until it passes
   * Verify: `golangci-lint --version`
 
+## Linux dependencies
+
+On Ubuntu 24.04, install the desktop libraries and X11 hotkey headers with
+`sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev libxi-dev`.
+Task uses `XDG_SESSION_TYPE` to select the hotkey provider. Set `WAILS_TAGS=x11` or
+`WAILS_TAGS=wayland` to override it.
+
 ## Development Server
-* From the checkout root run: `task clean`.  Should only have to run this once.
+
+Run `task bindings` to regenerate the TypeScript bindings in `frontend/bindings`
+and the command constants. Both `task dev` and `task build` do this automatically.
+
 * From the checkout root run: `task dev` 
   * Compiles Go backend, generates frontend bindings, and installs all frontend dependencies
   * This can take some time the first time you run it

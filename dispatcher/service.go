@@ -3,18 +3,12 @@ package dispatcher
 import (
 	"sync"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"github.com/zellydev-games/opensplit/command"
 	"github.com/zellydev-games/opensplit/dto"
 	"github.com/zellydev-games/opensplit/logger"
 )
 
 const logModule = "dispatcher"
-
-// RuntimeProvider wraps Wails.runtimeProvider calls to allow for DI for testing.
-type RuntimeProvider interface {
-	OpenFileDialog(runtime.OpenDialogOptions) (string, error)
-}
 
 // FolderProvider opens application data folders in the platform's file browser.
 type FolderProvider interface {
@@ -46,18 +40,15 @@ type DispatchReceiver interface {
 type Service struct {
 	mu             sync.Mutex
 	receiver       DispatchReceiver
-	runtime        RuntimeProvider
 	folderProvider FolderProvider
 	repo           RepoProvider
 }
 
 func NewService(receiver DispatchReceiver,
-	runtime RuntimeProvider,
 	folderProvider FolderProvider,
 	repo RepoProvider,
 ) *Service {
 	return &Service{
-		runtime:        runtime,
 		receiver:       receiver,
 		folderProvider: folderProvider,
 		repo:           repo,

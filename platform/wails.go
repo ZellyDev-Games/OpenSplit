@@ -1,58 +1,59 @@
 package platform
 
-import (
-	"context"
+import "github.com/wailsapp/wails/v3/pkg/application"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
-	"github.com/zellydev-games/opensplit/logger"
-)
-
-// WailsRuntime wraps Wails runtime APIs behind an interface.
+// WailsRuntime connects the application services to the main desktop window.
 type WailsRuntime struct {
-	ctx context.Context
+	app    *application.App
+	window *application.WebviewWindow
 }
 
-func NewWailsRuntime() *WailsRuntime {
-	return &WailsRuntime{}
+func NewWailsRuntime(app *application.App, window *application.WebviewWindow) *WailsRuntime {
+	return &WailsRuntime{app: app, window: window}
 }
 
-func (w *WailsRuntime) Startup(ctx context.Context) {
-	logger.Debug(logModule, "runtime initialized")
-	w.ctx = ctx
+func (w *WailsRuntime) OpenFileDialog(directory string) (string, error) {
+	return w.app.Dialog.OpenFile().AttachToWindow(w.window).
+		SetTitle("Load OpenSplit File").SetDirectory(directory).
+		AddFilter("OpenSplit Files", "*.osf").PromptForSingleSelection()
 }
 
-func (w *WailsRuntime) OpenFileDialog(options runtime.OpenDialogOptions) (string, error) {
-	return runtime.OpenFileDialog(w.ctx, options)
-}
-
-func (w *WailsRuntime) SaveFileDialog(options runtime.SaveDialogOptions) (string, error) {
-	return runtime.SaveFileDialog(w.ctx, options)
+func (w *WailsRuntime) SaveFileDialog(directory, filename string) (string, error) {
+	return w.app.Dialog.SaveFileWithOptions(&application.SaveFileDialogOptions{
+		Title:     "Save OpenSplit File",
+		Directory: directory,
+		Filename:  filename,
+		Window:    w.window,
+		Filters:   []application.FileFilter{{DisplayName: "OpenSplit Files", Pattern: "*.osf"}},
+	}).PromptForSingleSelection()
 }
 
 func (w *WailsRuntime) Quit() {
-	runtime.Quit(w.ctx)
+	w.app.Quit()
 }
 
-func (w *WailsRuntime) WindowSetAlwaysOnTop(onTop bool) {
-	runtime.WindowSetAlwaysOnTop(w.ctx, onTop)
+func (w *WailsRuntime) Confirm(title, message string) (bool, error) {
+	// Wails delivers button clicks asynchronously. Keep the command pending
+	// until the user answers or the application shuts down.
+	answer := make(chan bool, 1)
+	dialog := w.app.Dialog.Question().AttachToWindow(w.window).SetTitle(title).SetMessage(message)
+	dialog.AddButton("Yes").SetAsDefault().OnClick(func() { answer <- true })
+	dialog.AddButton("No").SetAsCancel().OnClick(func() { answer <- false })
+	dialog.Show()
+	select {
+	case yes := <-answer:
+		return yes, nil
+	case <-w.app.Context().Done():
+		return false, w.app.Context().Err()
+	}
 }
 
-func (w *WailsRuntime) MessageDialog(options runtime.MessageDialogOptions) (string, error) {
-	return runtime.MessageDialog(w.ctx, options)
+func (w *WailsRuntime) EventsEmit(message string, payload ...any) {
+	w.app.Event.Emit(message, payload...)
 }
 
-func (w *WailsRuntime) EventsEmit(message string, payload ...interface{}) {
-	runtime.EventsEmit(w.ctx, message, payload...)
-}
-
-func (w *WailsRuntime) WindowGetSize() (int, int) {
-	return runtime.WindowGetSize(w.ctx)
-}
-
-func (w *WailsRuntime) WindowGetPosition() (int, int) {
-	return runtime.WindowGetPosition(w.ctx)
-}
-
-func (w *WailsRuntime) EventsOn(event string, callback func(...any)) func() {
-	return runtime.EventsOn(w.ctx, event, callback)
+func (w *WailsRuntime) EventsOn(name string, callback func(any)) func() {
+	return w.app.Event.On(name, func(event *application.CustomEvent) {
+		callback(event.Data)
+	})
 }

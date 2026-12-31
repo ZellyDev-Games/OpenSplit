@@ -1,4 +1,5 @@
-import { Dispatch } from "../../wailsjs/go/dispatcher/Service";
+import { Dispatch } from "@bindings/dispatcher/service";
+
 import zdgLogo from "../assets/images/ZG512.png";
 import { Command } from "../models/command";
 

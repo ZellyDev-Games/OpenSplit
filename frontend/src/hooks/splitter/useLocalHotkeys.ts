@@ -1,7 +1,7 @@
+import { Dispatch } from "@bindings/dispatcher/service";
+import { Events } from "@wailsio/runtime";
 import { useEffect, useRef } from "react";
 
-import { Dispatch } from "../../../wailsjs/go/dispatcher/Service";
-import { EventsOn } from "../../../wailsjs/runtime";
 import { Command } from "../../models/command";
 import { ConfigPayload, KeyInfo } from "../../models/configPayload";
 import { log } from "../../utils/logger";
@@ -78,7 +78,7 @@ export function useLocalHotkeys(config: ConfigPayload | null) {
     }, [config?.global_hotkeys_active]);
 
     useEffect(() => {
-        const unsubscribe = EventsOn("hotkeys:global-state", (active: boolean) => {
+        const unsubscribe = Events.On("hotkeys:global-state", ({ data: active }) => {
             log.debug("[LocalHotkeys] Global hotkeys state:", active);
 
             globalHotkeysActive.current = active;

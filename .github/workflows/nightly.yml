@@ -25,33 +25,28 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - name: linux-amd64-wayland-wk41
+                    - name: linux-amd64-wayland
                       runner: ubuntu-24.04
                       goos: linux
                       goarch: amd64
-                      tags: wayland,webkit2_41
-                    - name: linux-amd64-x11-wk41
+                      tags: wayland
+                    - name: linux-amd64-x11
                       runner: ubuntu-24.04
                       goos: linux
                       goarch: amd64
-                      tags: x11,webkit2_41
-                    - name: linux-arm64-x11-wk41
+                      tags: x11
+                    - name: linux-arm64-x11
                       runner: ubuntu-24.04-arm
                       goos: linux
                       goarch: arm64
-                      tags: x11,webkit2_41
-                    - name: linux-amd64-x11-wk40
-                      runner: ubuntu-22.04
-                      goos: linux
-                      goarch: amd64
-                      tags: x11,webkit2_40
+                      tags: x11
                     - name: windows-amd64
                       runner: windows-latest
                       goos: windows
                       goarch: amd64
                       tags: ""
                     - name: macos-arm64
-                      runner: macos-14
+                      runner: macos-15
                       goos: darwin
                       goarch: arm64
                       tags: ""
@@ -69,7 +64,7 @@ jobs:
 
             - uses: actions/setup-node@v6
               with:
-                  node-version: 20
+                  node-version: 22
 
             - name: "Linux: install Wails build deps"
               if: ${{ startsWith(matrix.runner, 'ubuntu-') }}
@@ -77,16 +72,10 @@ jobs:
               run: |
                   set -euo pipefail
                   sudo apt-get update
-                  sudo apt-get install -y build-essential libgtk-3-dev
-                  # Pick WebKit dev package based on matrix.tags
-                  case "${{ matrix.tags }}" in
-                    *webkit2_41*) sudo apt-get install -y libwebkit2gtk-4.1-dev ;;
-                    *webkit2_40*) sudo apt-get install -y libwebkit2gtk-4.0-dev ;;
-                    *) echo "No webkit tag requested; skipping libwebkit install" ;;
-                  esac
+                  sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev libxi-dev
 
             - name: Setup Wails
-              run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+              run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 
             - name: Install Task
               run: go install github.com/go-task/task/v3/cmd/task@latest
@@ -98,7 +87,11 @@ jobs:
               shell: bash
               env:
                   WAILS_TAGS: ${{ matrix.tags }}
-              run: task build
+              run: |
+                  if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+                    export GIT_TAG="${BASH_REMATCH[1]}"
+                  fi
+                  task build
 
             - name: Package
               shell: bash
@@ -106,7 +99,6 @@ jobs:
                   set -euo pipefail
                   mkdir -p out
 
-                  # Create a suffix from tags (e.g., -x11-webkit2_41) if tags are non-empty
                   TAGSUFFIX=""
                   if [ -n "${{ matrix.tags }}" ]; then
                     TAGSUFFIX="-${{ matrix.tags }}"
@@ -240,57 +232,16 @@ jobs:
                   cat >> notes.md << 'EOF'
                   ## Which Linux build should I download?
 
-                  Pick the archive that matches your WebKitGTK **runtime**:
+                  Linux builds require GTK 4 and WebKitGTK 6.0. On Ubuntu 24.04,
+                  install them with `sudo apt install libgtk-4-1 libwebkitgtk-6.0-4`.
 
-                  - Distros with X11 and WebKitGTK 4.1: use the `*-x11-webkit2_41*` build
-                  - Distros with X11 and WebKitGTK 4.0: use the `*-x11-webkit2_40*` build
-                  - Distros with wayland and WebKitGTK 4.1: use the `*-wayland-webkit2_41*` build
+                  Run `echo "$XDG_SESSION_TYPE"` and choose the matching `-x11` or
+                  `-wayland` archive for your architecture.
 
-                  You can check your system with one of these one-liners:
-
-                  **Session Type**
-                  ```bash
-                  echo "$XDG_SESSION_TYPE"
-                  ```
-                  **Output:**
-                  wayland or x11
-
-                  For the release archive entry to work copy or download:
-                  ```
-                  https://github.com/ZellyDev-Games/OpenSplit/blob/main/com.zellydevgames.opensplit.desktop
-                  ```
-                  The install it here:
-                  ```
-                  ~/.local/share/applications
-                  ```
-                  Make sure OpenSplit is available on PATH or update the Exec entry with the full path to the OpenSplit Executable.
-                  Eventually packages and/or an install script will be made to handle this.
-
-                  The portal **requires** a matching desktop entry for host app registration (XDG Registry docs).
-                  Older portals without the Registry method continue through the existing flow.
-
-                  **Debian/Ubuntu:**
-                  ```bash
-                  if dpkg -s libwebkit2gtk-4.1-0 >/dev/null 2>&1; then
-                    echo "Use: *-x11-webkit2_41*"
-                  elif dpkg -s libwebkit2gtk-4.0-37 >/dev/null 2>&1; then
-                    echo "Use: *-x11-webkit2_40*"
-                  else
-                    echo "No WebKitGTK 4.0/4.1 runtime found. On Ubuntu 24.04+: sudo apt install libwebkit2gtk-4.1-0"
-                    echo "On Ubuntu 22.04: sudo apt install libwebkit2gtk-4.0-37"
-                  fi
-                  ```
-
-                  **Generic (no dev packages required):**
-                  ```bash
-                  if ldconfig -p 2>/dev/null | grep -q 'libwebkit2gtk-4\.1\.so'; then
-                    echo "Use: *-x11-webkit2_41*"
-                  elif ldconfig -p 2>/dev/null | grep -q 'libwebkit2gtk-4\.0\.so'; then
-                    echo "Use: *-x11-webkit2_40*"
-                  else
-                    echo "Could not detect WebKitGTK 4.0/4.1 runtime on this system."
-                  fi
-                  ```
+                  For Wayland global shortcuts, copy the included
+                  `com.zellydevgames.opensplit.desktop` to `~/.local/share/applications/`.
+                  Make sure OpenSplit is on your PATH or set the desktop file's
+                  Exec entry to the full executable path.
                   EOF
 
             - name: Update release notes

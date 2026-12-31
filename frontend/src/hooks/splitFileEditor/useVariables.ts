@@ -1,6 +1,6 @@
+import { SearchVariables } from "@bindings/speedrun/service";
 import { useEffect, useState } from "react";
 
-import { SearchVariables } from "../../../wailsjs/go/speedrun/Service";
 import { SelectedVariable, Variable } from "../../components/splitFileEditor/types/variables";
 import SplitFilePayload from "../../models/splitFilePayload";
 
@@ -24,14 +24,13 @@ export function useVariables({ categoryID, splitFilePayload }: UseVariablesProps
             const result = await SearchVariables(categoryID);
 
             setVariables(
-                result.data.map((v) => ({
+                (result.data ?? []).map((v) => ({
                     id: v.id,
                     name: v.name,
-                    default: v.values.default,
-                    options: Object.entries(v.values.values).map(([id, value]) => ({
-                        id,
-                        label: value.label,
-                    })),
+                    default: v.values.default ?? undefined,
+                    options: Object.entries(v.values.values ?? {}).flatMap(([id, value]) =>
+                        value ? [{ id, label: value.label }] : [],
+                    ),
                 })),
             );
 

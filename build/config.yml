@@ -1,0 +1,31 @@
+version: "3"
+
+info:
+    companyName: ZellyDev Games
+    productName: OpenSplit
+    productIdentifier: com.zellydevgames.opensplit
+    description: Speedrun split timer
+    comments: Speedrun split timer
+    version: "0.0.6"
+    maintainer: Jeremy Smitherman <zelly@zellydevgames.com>
+
+dev_mode:
+    root_path: .
+    log_level: warn
+    debounce: 1000
+    ignore:
+        dir: [.git, frontend, build, node_modules]
+        file: ["*_test.go"]
+        watched_extension: ["*.go"]
+        git_ignore: true
+    executes:
+        - cmd: task compile-dev
+          type: blocking
+        - cmd: npm --prefix frontend run dev
+          type: background
+          readiness:
+              http: http://127.0.0.1:9245/
+              timeout: 60s
+        - cmd: task run
+          type: primary
+          exit_policy: shutdown

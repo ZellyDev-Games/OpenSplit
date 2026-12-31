@@ -80,4 +80,4 @@ There's many ways to help with the project, [How to contribute](./CONTRIBUTING.m
 
 ## Architecture
 
-OpenSplit uses **[Wails](https://wails.io/)** to bundle a Go backend and a React/TypeScript frontend.
+OpenSplit uses **[Wails v3](https://v3.wails.io/)** to bundle a Go backend and a React/TypeScript frontend.

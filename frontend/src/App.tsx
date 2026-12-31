@@ -1,17 +1,8 @@
+import { Dispatch } from "@bindings/dispatcher/service";
+import { GetSkinAddress } from "@bindings/skin/service";
+import { Events, Window } from "@wailsio/runtime";
 import { SetStateAction, useEffect, useState } from "react";
 
-import { Dispatch } from "../wailsjs/go/dispatcher/Service";
-import { GetSkinAddress } from "../wailsjs/go/skin/Service";
-import {
-    EventsEmit,
-    EventsOn,
-    WindowGetPosition,
-    WindowGetSize,
-    WindowSetMaxSize,
-    WindowSetMinSize,
-    WindowSetPosition,
-    WindowSetSize,
-} from "../wailsjs/runtime";
 import Config from "./components/Config";
 import EditSkin from "./components/skinEditor/EditSkin";
 import NewSkin from "./components/skinEditor/NewSkin";
@@ -110,11 +101,11 @@ export default function App() {
     useWindowFocus();
 
     useEffect(() => {
-        const unsubscribeModel = EventsOn("skin:model", (model: SkinModel) => {
+        const unsubscribeModel = Events.On("skin:model", ({ data: model }: { data: SkinModel }) => {
             setSkinModel(model);
         });
 
-        const unsubscribeReload = EventsOn("skin:reload", (address: string) => {
+        const unsubscribeReload = Events.On("skin:reload", ({ data: address }) => {
             changeSkin(address);
         });
 
@@ -129,7 +120,7 @@ export default function App() {
 
         GetSkinAddress().then(changeSkin);
 
-        return EventsOn("skin:update", (address: string) => {
+        return Events.On("skin:update", ({ data: address }: { data: string }) => {
             log.info("[App] Skin updated:", address);
 
             changeSkin(address);
@@ -167,12 +158,12 @@ function useDetectWindowChange() {
         let init = false;
 
         (async () => {
-            const { x, y } = await WindowGetPosition();
+            const { x, y } = await Window.Position();
 
             lastX = x;
             lastY = y;
 
-            const { w, h } = await WindowGetSize();
+            const { width: w, height: h } = await Window.Size();
 
             lastW = w;
             lastH = h;
@@ -184,9 +175,9 @@ function useDetectWindowChange() {
                 return;
             }
 
-            const { x, y } = await WindowGetPosition();
+            const { x, y } = await Window.Position();
 
-            const { w, h } = await WindowGetSize();
+            const { width: w, height: h } = await Window.Size();
 
             if (x !== lastX || y !== lastY || h !== lastH || w !== lastW) {
                 log.debug("[App] Window position changed", {
@@ -201,7 +192,7 @@ function useDetectWindowChange() {
                 lastW = w;
                 lastH = h;
 
-                EventsEmit("window:dimensions", x, y, w, h);
+                Events.Emit("window:dimensions", { x, y, width: w, height: h });
             }
         }, 1000);
 
@@ -213,19 +204,19 @@ function useDetectWindowChange() {
 
 function useAppEventBindings(setViewModel: React.Dispatch<SetStateAction<AppViewModel | null>>) {
     useEffect(() => {
-        const unsubViewModel = EventsOn("ui:model", async (nextModel: AppViewModel) => {
+        const unsubViewModel = Events.On("ui:model", async ({ data: nextModel }: { data: AppViewModel }) => {
             log.info("[App] UI model", nextModel);
 
             await applyWindowConfig(nextModel);
 
-            const size = await WindowGetSize();
+            const size = await Window.Size();
 
             log.info("[App] Window after resize", size);
 
             setViewModel(nextModel);
         });
 
-        const unsubSession = EventsOn("session:update", (updatedSession: SessionPayload) => {
+        const unsubSession = Events.On("session:update", ({ data: updatedSession }: { data: SessionPayload }) => {
             setViewModel((prev) => {
                 if (!prev) {
                     return prev;
@@ -245,7 +236,7 @@ function useAppEventBindings(setViewModel: React.Dispatch<SetStateAction<AppView
         log.info("[App] UI event listeners registered");
         log.info("[App] Requesting initial UI model");
 
-        EventsEmit("ui:ready");
+        Events.Emit("ui:ready");
 
         return () => {
             unsubViewModel();
@@ -287,22 +278,17 @@ async function applyWindowConfig(model: AppViewModel) {
 
     log.info("[App] Applying window config", window);
 
-    WindowSetMinSize(1, 1);
-    WindowSetMaxSize(10000, 10000);
+    await Window.SetMinSize(1, 1);
+    await Window.SetMaxSize(10000, 10000);
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
-    WindowSetSize(window.width, window.height);
+    await Window.SetSize(window.width, window.height);
 
     if (window.positioned && window.x !== undefined && window.y !== undefined) {
-        WindowSetPosition(window.x, window.y);
+        await Window.SetPosition(window.x, window.y);
     }
 
     if (!window.resizable) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-
-        WindowSetMinSize(window.width, window.height);
-
-        WindowSetMaxSize(window.width, window.height);
+        await Window.SetMinSize(window.width, window.height);
+        await Window.SetMaxSize(window.width, window.height);
     }
 }
