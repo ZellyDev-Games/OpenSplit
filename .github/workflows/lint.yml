@@ -22,6 +22,9 @@ jobs:
                   go-version-file: "go.mod"
                   cache: true
 
+            - name: Install Wails dependencies
+              run: bash scripts/install-wails-deps.sh
+
             - name: Setup Task
               uses: go-task/setup-task@v2
               with:
