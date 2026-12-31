@@ -1,12 +1,17 @@
-# Build Directory
+# OpenSplit desktop builds
 
-The build directory is used to house all the build files and assets for your application. 
+Run `task dev` for development or `task build` for a production build.
+Wails v3 delegates builds to Task, so the build task invokes the bindings
+generator, Vite and the Go compiler directly.
 
-The structure is:
+- `bin/` contains the executable and, on macOS, the signed app bundle.
+- `windows/` contains the icon, version information and application manifest.
+- `darwin/` contains the macOS property lists.
 
-* bin - Output directory
-* darwin - macOS specific files
-* windows - Windows specific files
+Windows and macOS builds use `wails3 update build-assets` to refresh the
+platform files in place from `config.yml`. Edit `info.version` for local
+builds. GitHub Actions passes the numeric version from a release tag as
+`GIT_TAG` and handles packaging and publishing.
 
 ## Mac
 
